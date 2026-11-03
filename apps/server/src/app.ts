@@ -11,10 +11,12 @@ import { workTypeRoutes } from './routes/work-types.js';
 import { templateRoutes } from './routes/templates.js';
 import { authRoutes } from './routes/auth.js';
 import { getPool } from './db.js';
-import type { IUserRepo } from './repos/interfaces.js';
+import type { IUserRepo, IExecutorRepo, INaryadRepo } from './repos/interfaces.js';
 
 export interface AppContext {
   userRepo: IUserRepo;
+  executorRepo: IExecutorRepo;
+  naryadRepo: INaryadRepo;
 }
 
 export async function buildApp(opts?: { repo?: 'memory' | 'mysql' }) {
@@ -63,5 +65,7 @@ export async function buildApp(opts?: { repo?: 'memory' | 'mysql' }) {
 
   app.get('/api/health', async () => ({ status: 'ok', repo: repoMode }));
 
-  return app;
+  (app as any).appContext = { userRepo, executorRepo, naryadRepo } satisfies AppContext;
+
+  return app as typeof app & { appContext: AppContext };
 }
