@@ -2,7 +2,7 @@ import Fastify from 'fastify';
 import cors from '@fastify/cors';
 import cookie from '@fastify/cookie';
 import { ZodError } from 'zod';
-import { MemoryNaryadRepo, MemoryExecutorRepo, MemoryWorkTypeRepo, MemoryTemplateRepo, MemoryUserRepo } from './repos/memory/index.js';
+import { MemoryNaryadRepo, MemoryExecutorRepo, MemoryWorkTypeRepo, MemoryTemplateRepo, MemoryUserRepo, MemoryImportBatchRepo } from './repos/memory/index.js';
 import { MysqlNaryadRepo, MysqlExecutorRepo, MysqlWorkTypeRepo, MysqlTemplateRepo, MysqlUserRepo } from './repos/mysql/index.js';
 import { NaryadService } from './services/naryad.service.js';
 import { naryadRoutes } from './routes/naryads.js';
@@ -10,6 +10,8 @@ import { executorRoutes } from './routes/executors.js';
 import { workTypeRoutes } from './routes/work-types.js';
 import { templateRoutes } from './routes/templates.js';
 import { authRoutes } from './routes/auth.js';
+import { importRoutes } from './routes/import.js';
+import { ImportService } from './services/import.service.js';
 import { getPool } from './db.js';
 import type { IUserRepo, IExecutorRepo, INaryadRepo } from './repos/interfaces.js';
 
@@ -38,7 +40,7 @@ export async function buildApp(opts?: { repo?: 'memory' | 'mysql' }) {
     reply.status(500).send({ error: 'Внутренняя ошибка сервера' });
   });
 
-  let naryadRepo, executorRepo, workTypeRepo, templateRepo, userRepo: IUserRepo;
+  let naryadRepo, executorRepo, workTypeRepo, templateRepo, userRepo: IUserRepo, importBatchRepo;
 
   if (repoMode === 'mysql') {
     const pool = getPool();
@@ -47,21 +49,25 @@ export async function buildApp(opts?: { repo?: 'memory' | 'mysql' }) {
     workTypeRepo = new MysqlWorkTypeRepo(pool);
     templateRepo = new MysqlTemplateRepo(pool);
     userRepo = new MysqlUserRepo(pool);
+    importBatchRepo = new MemoryImportBatchRepo();
   } else {
     naryadRepo = new MemoryNaryadRepo();
     executorRepo = new MemoryExecutorRepo();
     workTypeRepo = new MemoryWorkTypeRepo();
     templateRepo = new MemoryTemplateRepo();
     userRepo = new MemoryUserRepo();
+    importBatchRepo = new MemoryImportBatchRepo();
   }
 
   const naryadService = new NaryadService(naryadRepo);
+  const importService = new ImportService(importBatchRepo, naryadRepo);
 
   authRoutes(app, userRepo);
   naryadRoutes(app, naryadService);
   executorRoutes(app, executorRepo);
   workTypeRoutes(app, workTypeRepo);
   templateRoutes(app, templateRepo);
+  importRoutes(app, importService, importBatchRepo);
 
   app.get('/api/health', async () => ({ status: 'ok', repo: repoMode }));
 

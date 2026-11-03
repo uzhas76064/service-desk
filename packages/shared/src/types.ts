@@ -111,6 +111,24 @@ export interface NaryadPhoto {
   created_at: string;
 }
 
+export interface ImportBatch {
+  id: number;
+  filename: string;
+  rows_total: number;
+  rows_ok: number;
+  rows_failed: number;
+  mapping: Record<string, string> | null;
+  errors: ImportRowError[];
+  created_by: number | null;
+  created_at: string;
+}
+
+export interface ImportRowError {
+  row: number;
+  field: string;
+  message: string;
+}
+
 export interface NaryadTemplate {
   id: number;
   name: string;

@@ -19,6 +19,7 @@ export function Layout() {
         <NavLink to="/executors" className={({ isActive }) => isActive ? 'active' : ''}>Исполнители</NavLink>
         <NavLink to="/work-types" className={({ isActive }) => isActive ? 'active' : ''}>Виды работ</NavLink>
         <NavLink to="/templates" className={({ isActive }) => isActive ? 'active' : ''}>Шаблоны</NavLink>
+        <NavLink to="/import" className={({ isActive }) => isActive ? 'active' : ''}>Импорт</NavLink>
       </nav>
       <div className="page">
         <Outlet />

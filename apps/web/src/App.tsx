@@ -10,6 +10,7 @@ import { NaryadForm } from './pages/NaryadForm.js';
 import { ExecutorList } from './pages/ExecutorList.js';
 import { WorkTypeList } from './pages/WorkTypeList.js';
 import { TemplateList } from './pages/TemplateList.js';
+import { ImportPage } from './pages/ImportPage.js';
 import './styles.css';
 
 const qc = new QueryClient({
@@ -31,6 +32,7 @@ function AuthGate() {
         <Route path="executors" element={<ExecutorList />} />
         <Route path="work-types" element={<WorkTypeList />} />
         <Route path="templates" element={<TemplateList />} />
+        <Route path="import" element={<ImportPage />} />
       </Route>
     </Routes>
   );

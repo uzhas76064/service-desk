@@ -1,6 +1,6 @@
 import type {
   Naryad, NaryadWithItems, NaryadDetail, NaryadEvent, NaryadWorkItem, NaryadPhoto,
-  Executor, WorkType, NaryadTemplate, User, PaginatedResult,
+  Executor, WorkType, NaryadTemplate, User, PaginatedResult, ImportBatch, ImportRowError,
   CreateNaryad, UpdateNaryad, ListNaryadsFilter,
   CreateExecutor, UpdateExecutor,
   CreateWorkType, UpdateWorkType,
@@ -59,4 +59,11 @@ export interface ITemplateRepo {
 export interface IUserRepo {
   getByLogin(login: string): Promise<User | null>;
   getById(id: number): Promise<User | null>;
+}
+
+export interface IImportBatchRepo {
+  create(data: { filename: string; mapping: Record<string, string> | null; created_by: number }): Promise<ImportBatch>;
+  getById(id: number): Promise<ImportBatch | null>;
+  list(): Promise<ImportBatch[]>;
+  updateCounts(id: number, rowsTotal: number, rowsOk: number, rowsFailed: number, errors: ImportRowError[]): Promise<ImportBatch | null>;
 }

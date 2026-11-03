@@ -55,6 +55,23 @@ export const api = {
     update: (id: number, data: any) =>
       request<any>(`/work-types/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
   },
+  import: {
+    parse: (file: File) => {
+      const form = new FormData();
+      form.append('file', file);
+      return fetch(BASE + '/import/parse', { method: 'POST', body: form, credentials: 'include' })
+        .then((r) => { if (!r.ok) throw new ApiError(r.status, 'Ошибка разбора'); return r.json(); });
+    },
+    run: (file: File, mapping: Record<string, string>) => {
+      const form = new FormData();
+      form.append('file', file);
+      form.append('mapping', JSON.stringify(mapping));
+      return fetch(BASE + '/import/run', { method: 'POST', body: form, credentials: 'include' })
+        .then((r) => { if (!r.ok) throw new ApiError(r.status, 'Ошибка импорта'); return r.json(); });
+    },
+    batches: () => request<any[]>('/import/batches'),
+    batch: (id: number) => request<any>(`/import/batches/${id}`),
+  },
   templates: {
     list: () => request<any[]>('/templates'),
     get: (id: number) => request<any>(`/templates/${id}`),
