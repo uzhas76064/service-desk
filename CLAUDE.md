@@ -15,13 +15,23 @@
 
 ## Структура
 ```
-apps/server/        Fastify, репозитории, бот, планировщик
-apps/web/           SPA панели менеджера
-packages/shared/    zod-схемы, типы, статусы, нормализация телефона
-db/schema.sql       Схема-источник истины
-db/migrations/      Нумерованные .sql файлы
-tools/              migrate-access.mjs
-docs/reference/     Макет servis-desk-maket.html
+apps/server/
+  src/index.ts              Fastify, подключение маршрутов
+  src/repos/interfaces.ts   Интерфейсы репозиториев
+  src/repos/fixtures.ts     Синтетические фикстуры (50 нарядов)
+  src/repos/memory/         In-memory реализации
+  src/services/             Сервисный слой
+  src/routes/               REST API маршруты
+apps/web/                   SPA панели менеджера
+packages/shared/
+  src/schemas.ts            Zod-схемы (входные данные)
+  src/types.ts              TypeScript-интерфейсы (сущности)
+  src/statuses.ts           Статусы и переходы
+  src/phone.ts              Нормализация телефонов
+db/schema.sql               Схема-источник истины
+db/migrations/              Нумерованные .sql файлы
+tools/                      migrate-access.mjs
+docs/reference/             Макет servis-desk-maket.html
 ```
 
 ## Команды
@@ -54,6 +64,29 @@ npm run format                 # Prettier
 - Поле `description` может содержать секреты — не слать целиком в бот/логи.
 - Данные Access не коммитятся.
 
+## API (Фаза 1, in-memory)
+Сервер стартует без MySQL: `npm run dev:server`.
+```
+GET    /api/naryads          ?status=&executor_id=&search=&page=&per_page=
+GET    /api/naryads/:id
+POST   /api/naryads          body: CreateNaryad
+PUT    /api/naryads/:id      body: UpdateNaryad (version обязателен)
+POST   /api/naryads/:id/status  body: ChangeStatus
+POST   /api/naryads/:id/grab   body: { executor_id }
+GET    /api/executors
+POST   /api/executors
+PUT    /api/executors/:id
+POST   /api/executors/:id/invite
+POST   /api/executors/:id/status
+GET    /api/work-types
+POST   /api/work-types
+PUT    /api/work-types/:id
+GET    /api/templates
+POST   /api/templates
+PUT    /api/templates/:id
+DELETE /api/templates/:id
+```
+
 ## Переменные окружения
 См. `.env.example`. Секреты только из env, никогда в коде.
 
@@ -77,7 +110,7 @@ ORM, Redis, GraphQL, микросервисы, Docker для продакшен�
 
 ## Фазы
 - [x] Фаза 0: структура, конфиги, миграции
-- [ ] Фаза 1: shared-контракт, in-memory бэкенд, REST API
+- [x] Фаза 1: shared-контракт, in-memory бэкенд, REST API
 - [ ] Фаза 2: панель менеджера (все страницы кроме импорта)
 - [ ] Фаза 3: MySQL-репозитории, авторизация, журнал
 - [ ] Фаза 4: Telegram-бот, очередь уведомлений

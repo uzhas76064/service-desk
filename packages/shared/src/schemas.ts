@@ -1,0 +1,103 @@
+import { z } from 'zod';
+import { NARYAD_STATUSES } from './statuses.js';
+
+export const naryadStatusSchema = z.enum(NARYAD_STATUSES);
+export const prioritySchema = z.enum(['normal', 'urgent']);
+export const sourceSchema = z.enum(['manual', 'import', 'access', 'copy']);
+export const actorTypeSchema = z.enum(['user', 'executor', 'system']);
+export const executorStatusSchema = z.enum(['invited', 'pending', 'active', 'disabled']);
+export const userRoleSchema = z.enum(['admin', 'manager']);
+
+export const workItemSchema = z.object({
+  work_type_id: z.number().int().positive(),
+  qty: z.number().int().min(1).default(1),
+});
+
+export const createNaryadSchema = z.object({
+  title: z.string().min(1, 'Название обязательно').max(500),
+  org_name: z.string().max(255).nullish(),
+  address: z.string().max(500).nullish(),
+  contacts_raw: z.string().nullish(),
+  contact_name: z.string().max(128).nullish(),
+  phone: z.string().max(20).nullish(),
+  phone_extra: z.string().max(200).nullish(),
+  priority: prioritySchema.default('normal'),
+  description: z.string().nullish(),
+  is_onsite: z.boolean().default(false),
+  in_settlement: z.boolean().default(true),
+  executor_id: z.number().int().positive().nullish(),
+  planned_date: z.string().nullish(),
+  planned_time: z.string().nullish(),
+  deadline_at: z.string().nullish(),
+  kkt_model: z.string().max(100).nullish(),
+  kkt_serial: z.string().max(50).nullish(),
+  client_id: z.number().int().positive().nullish(),
+  template_id: z.number().int().positive().nullish(),
+  work_items: z.array(workItemSchema).default([]),
+});
+
+export const updateNaryadSchema = createNaryadSchema.partial().extend({
+  version: z.number().int().positive(),
+});
+
+export const changeStatusSchema = z.object({
+  status: naryadStatusSchema,
+  version: z.number().int().positive(),
+  comment: z.string().nullish(),
+  resolution: z.string().nullish(),
+  cancel_reason: z.string().nullish(),
+  hold_reason: z.string().nullish(),
+});
+
+export const listNaryadsSchema = z.object({
+  status: naryadStatusSchema.optional(),
+  executor_id: z.coerce.number().int().positive().optional(),
+  is_onsite: z.coerce.boolean().optional(),
+  date_from: z.string().optional(),
+  date_to: z.string().optional(),
+  overdue: z.coerce.boolean().optional(),
+  search: z.string().optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  per_page: z.coerce.number().int().min(1).max(200).default(50),
+});
+
+export const createExecutorSchema = z.object({
+  full_name: z.string().min(1, 'Имя обязательно').max(128),
+  phone: z.string().max(20).nullish(),
+  zone: z.string().max(64).nullish(),
+});
+
+export const updateExecutorSchema = createExecutorSchema.partial();
+
+export const createWorkTypeSchema = z.object({
+  name: z.string().min(1, 'Название обязательно').max(100),
+  coefficient: z.number().min(0).default(1),
+  sort: z.number().int().default(0),
+  active: z.boolean().default(true),
+});
+
+export const updateWorkTypeSchema = createWorkTypeSchema.partial();
+
+export const createTemplateSchema = z.object({
+  name: z.string().min(1, 'Название обязательно').max(100),
+  payload: z.record(z.unknown()),
+});
+
+export const updateTemplateSchema = createTemplateSchema.partial();
+
+export const loginSchema = z.object({
+  login: z.string().min(1, 'Логин обязателен'),
+  password: z.string().min(1, 'Пароль обязателен'),
+});
+
+export type CreateNaryad = z.infer<typeof createNaryadSchema>;
+export type UpdateNaryad = z.infer<typeof updateNaryadSchema>;
+export type ChangeStatus = z.infer<typeof changeStatusSchema>;
+export type ListNaryadsFilter = z.infer<typeof listNaryadsSchema>;
+export type CreateExecutor = z.infer<typeof createExecutorSchema>;
+export type UpdateExecutor = z.infer<typeof updateExecutorSchema>;
+export type CreateWorkType = z.infer<typeof createWorkTypeSchema>;
+export type UpdateWorkType = z.infer<typeof updateWorkTypeSchema>;
+export type CreateTemplate = z.infer<typeof createTemplateSchema>;
+export type UpdateTemplate = z.infer<typeof updateTemplateSchema>;
+export type WorkItemInput = z.infer<typeof workItemSchema>;

@@ -1,0 +1,62 @@
+import type {
+  Naryad, NaryadWithItems, NaryadDetail, NaryadEvent, NaryadWorkItem, NaryadPhoto,
+  Executor, WorkType, NaryadTemplate, User, PaginatedResult,
+  CreateNaryad, UpdateNaryad, ListNaryadsFilter,
+  CreateExecutor, UpdateExecutor,
+  CreateWorkType, UpdateWorkType,
+  CreateTemplate, UpdateTemplate, WorkItemInput, NaryadStatus,
+} from '@service-desk/shared';
+
+export interface Actor {
+  type: 'user' | 'executor' | 'system';
+  id: number | null;
+}
+
+export interface INaryadRepo {
+  list(filter: ListNaryadsFilter): Promise<PaginatedResult<NaryadWithItems>>;
+  getById(id: number): Promise<NaryadDetail | null>;
+  create(data: CreateNaryad, actor: Actor): Promise<NaryadDetail>;
+  update(id: number, data: UpdateNaryad, actor: Actor): Promise<NaryadDetail>;
+  changeStatus(id: number, status: NaryadStatus, version: number, extra: {
+    comment?: string | null;
+    resolution?: string | null;
+    cancel_reason?: string | null;
+    hold_reason?: string | null;
+  }, actor: Actor): Promise<NaryadDetail>;
+  grabFromPool(id: number, executorId: number): Promise<NaryadDetail | null>;
+  setWorkItems(naryadId: number, items: WorkItemInput[]): Promise<NaryadWorkItem[]>;
+  addEvent(event: Omit<NaryadEvent, 'id' | 'created_at'>): Promise<NaryadEvent>;
+  addPhoto(naryadId: number, filePath: string, executorId?: number | null, tgFileId?: string | null): Promise<NaryadPhoto>;
+}
+
+export interface IExecutorRepo {
+  list(): Promise<Executor[]>;
+  getById(id: number): Promise<Executor | null>;
+  getByTelegramId(telegramId: number): Promise<Executor | null>;
+  getByInviteToken(token: string): Promise<Executor | null>;
+  create(data: CreateExecutor): Promise<Executor>;
+  update(id: number, data: UpdateExecutor): Promise<Executor | null>;
+  createInvite(executorId: number): Promise<{ token: string; expires: string }>;
+  activate(id: number, telegramId: number, telegramName: string): Promise<Executor | null>;
+  setStatus(id: number, status: Executor['status']): Promise<Executor | null>;
+}
+
+export interface IWorkTypeRepo {
+  list(): Promise<WorkType[]>;
+  getById(id: number): Promise<WorkType | null>;
+  create(data: CreateWorkType): Promise<WorkType>;
+  update(id: number, data: UpdateWorkType): Promise<WorkType | null>;
+}
+
+export interface ITemplateRepo {
+  list(): Promise<NaryadTemplate[]>;
+  getById(id: number): Promise<NaryadTemplate | null>;
+  create(data: CreateTemplate, userId: number | null): Promise<NaryadTemplate>;
+  update(id: number, data: UpdateTemplate): Promise<NaryadTemplate | null>;
+  remove(id: number): Promise<boolean>;
+}
+
+export interface IUserRepo {
+  getByLogin(login: string): Promise<User | null>;
+  getById(id: number): Promise<User | null>;
+}
