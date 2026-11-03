@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html class=" FB_FW_ext BlitzScPluginAdapter FB_FW_ext BlitzScPluginAdapter" lang="ru"><head>
+<meta http-equiv="content-type" content="text/html; charset=UTF-8">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Сервис-деск ККТ — Дивизион</title>
+<style>
+  :root{--bg:#f4a26a;--mid:#fce9d8;--tx:#5f4a35;--st:#8a4a1c;--ac:#e8741a;--er:#c0271b;
+        --gd:#e0c3a6;--hd:linear-gradient(#fbe9d4,#f0c9a4)}
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0}
+  body{font:11.5px Tahoma,Verdana,sans-serif;color:var(--tx);background:var(--bg)}
+  button,input,select,textarea{font:inherit;color:inherit}
+  button{cursor:pointer}
+  .app{position:absolute;inset:0;display:flex;flex-direction:column;overflow:hidden}
+  .tb{flex:0 0 auto;height:24px;display:flex;align-items:center;gap:8px;padding:0 5px 0 9px;
+      background:linear-gradient(#f28a35,#e8741a);border-bottom:1.5px solid #fff0e0}
+  .title{color:#fff;font-weight:bold;font-style:italic;font-size:12.5px;text-transform:uppercase;
+         letter-spacing:.4px;text-shadow:1px 1px 0 rgba(0,0,0,.15);white-space:nowrap;overflow:hidden}
+  .sp{margin-left:auto}
+  .ib{border:1px solid #b8865a;border-radius:2px;background:linear-gradient(#fff3d6,#f6d7ac);
+      color:#6b4a2a;padding:0 5px;height:17px;line-height:15px}
+  .ib:hover{background:#fff9e8}
+  .mb{flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:3px 7px;
+      background:linear-gradient(#fbe6d2,#f6c9a4);border-bottom:1px solid #d79a68}
+  .who{font-size:10.5px;color:#7a3f14;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .roles{display:flex;gap:3px}
+  .roles button{padding:2px 8px;border:1px solid transparent;background:none;color:#7a3f14;border-radius:2px}
+  .roles button:hover{background:#fff3d6;border-color:#b8865a}
+  .roles button[aria-selected="true"]{background:linear-gradient(#fff3d6,#f6d7ac);border-color:#b8865a;
+      font-weight:bold;color:var(--st)}
+  .pill{padding:1px 6px;border:1px solid #b8865a;background:#fff3d6;border-radius:2px;
+        font-size:10px;font-weight:bold;color:var(--st)}
+  .body{flex:1 1 auto;min-height:0;display:flex;padding:3px}
+  .side{flex:0 0 250px;min-width:170px;display:flex;flex-direction:column;gap:3px}
+  .vs{flex:0 0 5px;background:linear-gradient(#f2903f,#e8741a);cursor:ew-resize;border-radius:1px}
+  .main{flex:1 1 auto;min-width:0;min-height:0;display:flex;flex-direction:column;margin-left:3px}
+  .rh{display:flex;align-items:center;height:19px;padding:0 6px;font-size:10.5px;font-weight:bold;
+      font-style:italic;color:#7a3f14;background:linear-gradient(#f9e0c8,#f2c9a5);
+      border:1px solid #d79a68;border-radius:2px 2px 0 0;white-space:nowrap;overflow:hidden}
+  .rb{flex:1 1 auto;min-height:0;overflow:auto;background:var(--mid);
+      border:1px solid #d79a68;border-top:0;border-radius:0 0 2px 2px;padding:5px}
+  .grp{border:1px solid #c08b56;border-radius:2px;background:var(--bg);display:flex;flex-direction:column;
+       min-height:0}
+  .gh{display:flex;align-items:center;gap:5px;height:19px;padding:0 6px;font-size:10.5px;font-weight:bold;
+      font-style:italic;color:#7a3f14;background:linear-gradient(#f9e0c8,#f2c9a5);
+      border-bottom:1px solid #c08b56}
+  .gb{background:#fff;border-top:1px solid #dcb591;overflow:auto;flex:1 1 auto;min-height:0;padding:5px}
+  .btn{padding:2px 9px;border:1px solid #b8865a;border-radius:2px;background:linear-gradient(#fff3d6,#f6d7ac);
+       color:#6b4a2a;white-space:nowrap}
+  .btn:hover{background:linear-gradient(#fff9e8,#fbe2bd)}
+  .btn-p{background:linear-gradient(#f28a35,#e8741a);border-color:#c5610f;color:#fff;font-weight:bold}
+  .btn-ok{background:linear-gradient(#f6f9e6,#e6eecd);border-color:#98a86a;color:#4e6316}
+  .btn-sm{padding:1px 6px;font-size:10px}
+  table{width:100%;border-collapse:collapse;table-layout:fixed}
+  th{position:sticky;top:0;z-index:2;background:var(--hd);border:1px solid #c08b56;border-width:0 1px 1px 0;
+     color:#5f3a17;font-weight:normal;font-size:10.5px;padding:2px 4px;text-align:left;
+     white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  td{border-right:1px solid #f0e2d3;border-bottom:1px solid #f0e2d3;padding:2px 4px;background:#fff;
+     white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11px}
+  tr:nth-child(even) td{background:#fffaf5}
+  tr:hover td{background:#fdeedd}
+  tr[data-id]{cursor:pointer}
+  .empty td{text-align:center;color:#bfae9e;font-style:italic;padding:12px}
+  .b{display:inline-block;padding:0 5px;border:1px solid;border-radius:2px;font-size:9.5px;
+     font-weight:bold;line-height:14px;vertical-align:middle}
+  .b-new{background:#eaf1fa;border-color:#a9c1e0;color:#27527d}
+  .b-accepted{background:#f1ecfb;border-color:#c3b0e6;color:#5b3fa8}
+  .b-progress{background:#fdf0dc;border-color:#e5b779;color:#a8631a}
+  .b-done{background:#f2f7e2;border-color:#b4c68c;color:#4e6316}
+  .b-cancel{background:#f1ede9;border-color:#cfc2b5;color:#8a7a6a}
+  .b-err{background:#fbe9e6;border-color:#e2a9a2;color:var(--er)}
+  .kpi{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-bottom:4px}
+  .kpi div{background:var(--mid);border:1px solid #e07a2f;border-radius:2px;padding:4px 7px}
+  .kpi b{display:block;font-size:16px;color:var(--st);line-height:1.15}
+  .kpi span{font-size:9.5px;color:#8a5a2c}
+  label{display:block;font-size:10.5px;font-weight:bold;color:var(--st);margin-bottom:2px}
+  input,select,textarea{width:100%;padding:2px 5px;border:1px solid #d7a97c;border-radius:2px;background:#fff}
+  input:focus,select:focus,textarea:focus{outline:0;border-color:var(--ac);box-shadow:0 0 0 2px #e8741a33}
+  textarea{resize:vertical;min-height:52px}
+  .fl{margin-bottom:8px}
+  .row{display:flex;gap:8px}.row>*{flex:1;min-width:0}
+  .hint{font-size:9.5px;color:#a3611f;font-style:italic}
+  .err{font-size:9.5px;color:var(--er);display:none;margin-top:2px}
+  .err.on{display:block}
+  .note{background:#fff3d6;border:1px solid #e0c08f;border-radius:2px;padding:4px 7px;font-size:10px;color:#8a5a2c}
+  .card{background:#fff;border:1px solid #c9a37e;border-radius:2px;padding:6px 8px}
+  .kv{display:grid;grid-template-columns:max-content 1fr;gap:2px 9px}
+  .kv .k{color:var(--st);font-weight:bold;font-size:10.5px;text-align:right}
+  .kv .v{border-bottom:1px dotted #e3cdb7}
+  .st{grid-column:1/-1;margin:6px 0 2px;padding-top:3px;border-top:1px solid #f0d8c1;font-size:10px;
+      font-weight:bold;font-style:italic;color:var(--st);text-transform:uppercase}
+  .st:first-child{margin:0 0 2px;padding-top:0;border:0}
+  .ph{color:#bfae9e;font-style:italic;text-align:center;padding:24px 8px}
+  .cards{display:grid;gap:4px}
+  .rc{border:1px solid #dcb591;border-radius:2px;padding:5px 7px;background:#fff;display:grid;gap:3px;cursor:pointer}
+  .rc:hover{background:#fffaf5}
+  .rc .t{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+  .rc .t b{color:var(--st);font-size:12px}
+  .rc .s{flex:1;min-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .rc .m{display:flex;gap:10px;flex-wrap:wrap;font-size:10px;color:#a3611f}
+  .job{border:1px solid #dcb591;border-radius:2px;padding:6px 8px;background:#fff;display:grid;gap:5px}
+  .job.ur{border-left:4px solid var(--er)}
+  .job .h{display:flex;gap:6px;align-items:flex-start;flex-wrap:wrap}
+  .job .h b{flex:1;min-width:140px;font-size:11.5px;color:var(--st)}
+  .job dl{margin:0;display:grid;grid-template-columns:max-content 1fr;gap:2px 9px;font-size:10.5px}
+  .job dt{color:var(--st);font-weight:bold}.job dd{margin:0}
+  .job .a{display:flex;gap:5px;justify-content:flex-end;border-top:1px solid #f0e2d3;padding-top:4px}
+  .tl{list-style:none;margin:0;padding-left:11px;border-left:1.5px solid var(--gd);font-size:10.5px}
+  .tl li{margin-bottom:5px}.tl span{color:#a3611f;font-style:italic}
+  .status{flex:0 0 auto;height:17px;display:flex;justify-content:space-between;align-items:center;
+          padding:0 7px;background:linear-gradient(#f2903f,#e8741a);border-top:1px solid #c5610f;
+          color:#fff5e8;font-size:10px;font-style:italic;white-space:nowrap;overflow:hidden}
+  .mw{position:fixed;inset:0;z-index:95;display:none;padding:14px;overflow:auto}
+  .mw.on{display:block}
+  .mbg{position:fixed;inset:0;background:rgba(90,50,20,.42)}
+  .mod{position:relative;max-width:640px;margin:22px auto;background:var(--mid);border:1px solid #b8865a;
+       border-radius:2px;box-shadow:0 8px 26px rgba(60,30,10,.38)}
+  .mod .mh{display:flex;align-items:center;gap:8px;height:23px;padding:0 4px 0 9px;
+           background:linear-gradient(#f28a35,#e8741a);border-bottom:1px solid #c5610f}
+  .mod .mh h3{flex:1;font-size:11.5px;color:#fff;font-style:italic;text-transform:uppercase;margin:0;
+              white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .mod .mc{padding:8px}.mod .mf{display:flex;gap:6px;justify-content:flex-end;padding:5px 8px;
+           background:linear-gradient(#fbeedd,#f5d9bd);border-top:1px solid #dcb591}
+  .drw{position:fixed;inset:0;z-index:90;display:none}
+  .drw.on{display:block}
+  .drbg{position:absolute;inset:0;background:rgba(90,50,20,.32)}
+  .dp{position:absolute;top:0;right:0;height:100%;width:min(370px,92vw);background:var(--mid);
+      border-left:1px solid #b8865a;display:flex;flex-direction:column}
+  .dp .dh{height:23px;display:flex;align-items:center;gap:8px;padding:0 5px 0 9px;background:linear-gradient(#f28a35,#e8741a);
+          color:#fff;font-size:11.5px;font-weight:bold;font-style:italic}
+  .dp .dh span{flex:1}.dp .db{padding:4px;overflow:auto;flex:1}
+  .ni{padding:4px 7px;border:1px solid #e3cdb7;border-radius:2px;background:#fff;margin-bottom:3px;font-size:10.5px}
+  .ni.un{background:#fff6ea;border-color:#d79a68;box-shadow:inset 3px 0 0 var(--ac)}
+  .ni i{display:block;color:#a3611f;font-size:10px;font-style:normal}
+  .toasts{position:fixed;right:12px;bottom:24px;z-index:120;display:flex;flex-direction:column;gap:5px;max-width:310px}
+  .ts{background:var(--mid);border:1px solid #b8865a;border-left:4px solid var(--ac);border-radius:2px;
+      padding:5px 8px;font-size:10.5px;box-shadow:0 6px 18px rgba(60,30,10,.28)}
+  .ts b{display:block;font-size:11px;color:var(--st)}.ts span{color:#8a5a2c}
+  .ts.ok{border-left-color:#7d9440}.ts.warn{border-left-color:var(--er)}
+  @media(max-width:820px){
+    .app{position:static;height:auto;min-height:100vh}.body{flex-direction:column}
+    .side{flex:0 0 auto;width:100%;min-width:0}.vs{display:none}
+    .main{margin:3px 0 0;min-height:380px}.kpi{grid-template-columns:1fr 1fr}.row{flex-direction:column;gap:0}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="tb">
+    <div class="title">Сервис-деск ККТ</div>
+    <div class="sp"></div>
+    <button class="ib" id="reload" title="Сбросить демо-данные">⟳</button>
+    <button class="ib" id="bell" title="Уведомления" style="position:relative">◔
+      <span class="pill" id="dot" style="position:absolute;top:-6px;right:-6px">1</span></button>
+  </div>
+
+  <div class="mb">
+    <div class="who" id="who">ООО «Ромашка»</div>
+    <div class="roles" role="tablist">
+      <button data-role="client" aria-selected="true">Клиент</button>
+      <button data-role="dispatcher" aria-selected="false">Диспетчер</button>
+      <button data-role="engineer" aria-selected="false">Инженер</button>
+    </div>
+    <span class="sp"></span>
+    <span class="pill" id="unread">Новых: 1</span>
+  </div>
+
+  <div class="body">
+    <aside class="side" id="side">
+      <section class="grp" style="flex:1 1 55%">
+        <div class="gh"><span>Моя техника (2)</span></div>
+        <div class="gb"><div class="kv"><div class="k">Атол FPrint-22ПТК</div><div class="v">00112345678901</div><div class="k">Эвотор СТ2Ф</div><div class="v">EV2210045678</div></div></div>
+      </section>
+      <section class="grp" style="flex:1 1 45%">
+        <div class="gh"><span>Организация</span></div>
+        <div class="gb"><div class="kv"><div class="k">ИНН</div><div class="v">7701234567</div><div class="k">Адрес</div><div class="v">Москва, ул. Ленина, 42</div>
+          <div class="k">Контакт</div><div class="v">Ирина Ковалёва</div><div class="k">Телефон</div><div class="v">+7 495 123-45-67</div></div></div>
+      </section>
+      <div class="row" style="gap:4px">
+        <button class="btn btn-p" id="newReq">+ Заявка</button>
+        <button class="btn" id="callDisp">Связаться</button></div></aside>
+    <div class="vs" id="vs"></div>
+    <main class="main">
+      <div class="rh"><span id="cap">Сервис-деск клиента</span></div>
+      <div class="rb" id="view">
+  <div class="kpi">
+    <div><b>3</b><span>Активных</span></div>
+    <div><b>1</b><span>Аварийных</span></div>
+    <div><b>0</b><span>Выполнено</span></div>
+    <div><b>0</b><span>Просрочено</span></div>
+  </div>
+  <div class="row" style="gap:4px;margin-bottom:4px">
+    <button class="btn btn-sm btn-p" data-tab="active">Активные</button><button class="btn btn-sm " data-tab="done">Завершённые</button><button class="btn btn-sm " data-tab="all">Все</button>
+    <button class="btn btn-sm btn-p" id="vNew" style="flex:0 0 auto">+ Заявка</button>
+  </div>
+  <div class="fl"><input id="q" placeholder="Поиск: номер, тип, описание…"></div>
+  <div class="cards">
+    <div class="rc" data-id="ЗК-1041">
+      <div class="t"><b>ЗК-1041</b><span class="b b-new">Новая</span><span class="b b-err">Аварийная</span>
+        <span class="s">Не печатает чек: бумага застревает.</span></div>
+      <div class="m"><span>Внеплановый ремонт</span><span>Атол FPrint-22ПТК</span>
+        <span>02.11 15:58</span><span>инженер не назначен</span></div>
+    </div>
+    <div class="rc" data-id="ЗК-1040">
+      <div class="t"><b>ЗК-1040</b><span class="b b-accepted">Принята</span>
+        <span class="s">Плановое ТО: чистка принтера, проверка протяжки.</span></div>
+      <div class="m"><span>Техническое обслуживание</span><span>Эвотор СТ2Ф</span>
+        <span>01.11 22:58</span><span>Ольга Петрова</span></div>
+    </div>
+    <div class="rc" data-id="ЗК-1039">
+      <div class="t"><b>ЗК-1039</b><span class="b b-progress">В работе</span>
+        <span class="s">Истекает срок ФН, нужна замена и перерегистрация в ОФД.</span></div>
+      <div class="m"><span>Замена ФН</span><span>Атол FPrint-22ПТК</span>
+        <span>31.10 22:58</span><span>Сергей Иванов</span></div>
+    </div></div></div>
+    </main>
+  </div>
+
+  <div class="status"><span id="sL">Готово</span><span id="sR">Заявок: 5 · новых: 2 · просрочено: 0</span></div>
+</div>
+
+<div class="toasts" id="toasts"></div>
+
+<div class="drw" id="drw"><div class="drbg" data-x="drw"></div>
+  <aside class="dp"><div class="dh"><span>Уведомления</span>
+    <button class="btn btn-sm" id="readAll">Все прочитано</button>
+    <button class="ib" data-x="drw">✕</button></div><div class="db" id="drwBody"></div></aside></div>
+
+<div class="mw" id="mw"><div class="mbg" data-x="mw"></div>
+  <div class="mod"><div class="mh"><h3 id="mTitle"></h3><button class="ib" data-x="mw">✕</button></div>
+    <div class="mc" id="mBody"></div><div class="mf" id="mFoot"></div></div></div>
+
+<script>
+/* ---------- утилиты ---------- */
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const p2 = n => String(n).padStart(2,'0');
+const fmt = s => { const d = new Date(s); return `${p2(d.getDate())}.${p2(d.getMonth()+1)} ${p2(d.getHours())}:${p2(d.getMinutes())}`; };
+const iso = h => new Date(Date.now() - h*3600e3).toISOString();
+const now = () => new Date().toISOString();
+
+/* ---------- справочники ---------- */
+const ST = { new:['Новая','b-new'], accepted:['Принята','b-accepted'], progress:['В работе','b-progress'],
+             done:['Выполнена','b-done'], cancelled:['Отменена','b-cancel'] };
+const TYPES = ['Техническое обслуживание','Внеплановый ремонт','Замена ФН','Настройка ОФД','Ввод в эксплуатацию'];
+const clients = [
+  { id:'C1', name:'ООО «Ромашка»', inn:'7701234567', address:'Москва, ул. Ленина, 42', contact:'Ирина Ковалёва', phone:'+7 495 123-45-67' },
+  { id:'C2', name:'ИП Сергеев А.В.', inn:'770987654321', address:'Москва, Ленинский пр-т, 15', contact:'Андрей Сергеев', phone:'+7 916 200-11-05' },
+  { id:'C3', name:'ООО «Хлебушек»', inn:'5047112233', address:'Москва, ул. Садовая, 8', contact:'Мария Ли', phone:'+7 495 777-90-01' }
+];
+const kkts = [
+  { id:'K1', clientId:'C1', model:'Атол FPrint-22ПТК', serial:'00112345678901', fn:'996044030123456', ofd:'ООО «Такском»' },
+  { id:'K2', clientId:'C1', model:'Эвотор СТ2Ф', serial:'EV2210045678', fn:'996044030987654', ofd:'ООО «Такском»' },
+  { id:'K3', clientId:'C2', model:'Меркурий 185Ф', serial:'00187654321098', fn:'996044030555111', ofd:'ООО «Первый ОФД»' },
+  { id:'K4', clientId:'C3', model:'Кассатка 7.2', serial:'KS72000112233', fn:'996044030222333', ofd:'ООО «Платформа ОФД»' }
+];
+const engineers = [
+  { id:'E1', name:'Сергей Иванов', zone:'Центр', phone:'+7 916 111-22-33' },
+  { id:'E2', name:'Ольга Петрова', zone:'Север', phone:'+7 916 444-55-66' },
+  { id:'E3', name:'Дмитрий Соколов', zone:'Юг', phone:'+7 916 777-88-99' }
+];
+const cl = id => clients.find(x => x.id === id) || {};
+const kk = id => kkts.find(x => x.id === id) || {};
+const en = id => engineers.find(x => x.id === id) || {};
+const rq = id => S.requests.find(x => x.id === id);
+const isOver = r => !['done','cancelled'].includes(r.status) && new Date(r.deadline) < new Date();
+const badge = r => `<span class="b ${ST[r.status][1]}">${ST[r.status][0]}</span>`;
+const kv = (k,v) => `<div class="k">${k}</div><div class="v">${esc(v||'—')}</div>`;
+
+const S = { role:'client', clientId:'C1', engId:'E1', requests:[], notes:[], seq:1042,
+            tab:'active', dtab:'all', engFilter:'all', q:'' };
+
+function seed(){
+  S.seq = 1042;
+  const mk = o => { const r = Object.assign({ status:'new', priority:'normal', engineerId:null,
+    hours:24, history:[], resolution:'' }, o);
+    r.deadline = new Date(new Date(r.createdAt).getTime() + r.hours*3600e3).toISOString(); return r; };
+  S.requests = [
+    mk({ id:'ЗК-1041', clientId:'C1', kktId:'K1', type:'Внеплановый ремонт', priority:'urgent', hours:4,
+      problem:'Не печатает чек: бумага застревает.', createdAt:iso(3),
+      history:[{t:iso(3), text:'Заявка создана клиентом', who:'Ирина Ковалёва'}] }),
+    mk({ id:'ЗК-1040', clientId:'C1', kktId:'K2', type:'Техническое обслуживание', engineerId:'E2',
+      status:'accepted', hours:48, problem:'Плановое ТО: чистка принтера, проверка протяжки.', createdAt:iso(20),
+      history:[{t:iso(20), text:'Заявка создана клиентом', who:'Ирина Ковалёва'},
+               {t:iso(6), text:'Заявку приняла инженер Ольга Петрова', who:'Ольга Петрова'}] }),
+    mk({ id:'ЗК-1039', clientId:'C1', kktId:'K1', type:'Замена ФН', engineerId:'E1', status:'progress', hours:72,
+      problem:'Истекает срок ФН, нужна замена и перерегистрация в ОФД.', createdAt:iso(44),
+      history:[{t:iso(44), text:'Заявка создана клиентом', who:'Ирина Ковалёва'},
+               {t:iso(30), text:'Заявку принял инженер Сергей Иванов', who:'Сергей Иванов'},
+               {t:iso(4), text:'Инженер выехал на объект', who:'Сергей Иванов'}] }),
+    mk({ id:'ЗК-1038', clientId:'C3', kktId:'K4', type:'Настройка ОФД', engineerId:'E3', status:'done', hours:48,
+      problem:'После смены ОФД касса не передаёт чеки.', createdAt:iso(120),
+      resolution:'Касса подключена к ОФД, документы передаются.',
+      history:[{t:iso(120), text:'Заявка создана диспетчером', who:'Анна Смирнова'},
+               {t:iso(100), text:'Заявку принял инженер Дмитрий Соколов', who:'Дмитрий Соколов'},
+               {t:iso(70), text:'Заявка выполнена', who:'Дмитрий Соколов'}] }),
+    mk({ id:'ЗК-1037', clientId:'C2', kktId:'K3', type:'Ввод в эксплуатацию', createdAt:iso(8),
+      problem:'Новая касса, нужна фискализация.',
+      history:[{t:iso(8), text:'Заявка создана клиентом', who:'Андрей Сергеев'}] })
+  ];
+  S.notes = [
+    { id:1, role:'dispatcher', text:'ЗК-1039 · Сергей Иванов выехал на объект', time:iso(4), read:false },
+    { id:2, role:'dispatcher', text:'ЗК-1040 · Ольга Петрова акцептовала заявку', time:iso(6), read:true },
+    { id:3, role:'engineer', text:'Новая доступная заявка ЗК-1041 · аварийная', time:iso(3), read:false },
+    { id:4, role:'client', text:'ЗК-1039 · инженер выехал на объект', time:iso(4), read:false }
+  ];
+}
+
+/* ---------- уведомления ---------- */
+let nid = 100;
+function notify(role, text){
+  S.notes.unshift({ id:++nid, role, text, time:now(), read:false });
+  if (role === S.role) bell();
+}
+const myNotes = () => S.notes.filter(n => n.role === S.role);
+function bell(){
+  const u = myNotes().filter(n => !n.read).length;
+  $('#dot').hidden = u === 0; $('#dot').textContent = u;
+  $('#unread').hidden = u === 0; $('#unread').textContent = 'Новых: ' + u;
+  if ($('#drw').classList.contains('on')) drawNotes();
+}
+function drawNotes(){
+  $('#drwBody').innerHTML = myNotes().length
+    ? myNotes().map(n => `<div class="ni ${n.read?'':'un'}">${esc(n.text)}<i>${fmt(n.time)}</i></div>`).join('')
+    : '<div class="ph">Уведомлений нет</div>';
+}
+function toast(t, s, k=''){
+  const el = document.createElement('div');
+  el.className = 'ts ' + k;
+  el.innerHTML = `<b>${esc(t)}</b>${s ? `<span>${esc(s)}</span>` : ''}`;
+  $('#toasts').appendChild(el);
+  setTimeout(() => { el.style.transition='opacity .3s'; el.style.opacity=0; setTimeout(()=>el.remove(),320); }, 4200);
+}
+
+/* ---------- модалка ---------- */
+function modal(title, body, foot){
+  $('#mTitle').textContent = title;
+  $('#mBody').innerHTML = `<div class="card">${body}</div>`;
+  $('#mFoot').innerHTML = foot || '<button class="btn" data-x="mw">Закрыть</button>';
+  $('#mw').classList.add('on');
+}
+const closeM = () => $('#mw').classList.remove('on');
+const tl = r => `<ul class="tl">${r.history.map(h=>`<li><b>${esc(h.text)}</b><br><span>${fmt(h.t)} · ${esc(h.who)}</span></li>`).join('')}</ul>`;
+const reqKV = r => kv('Тип', r.type) + kv('Техника', kk(r.kktId).model) + kv('Создана', fmt(r.createdAt)) +
+  kv('SLA', fmt(r.deadline)) + kv('Инженер', r.engineerId ? en(r.engineerId).name : 'не назначен');
+const noteN = 'Заявка не менее 10 символов'; /* заглушка для краткости */
+
+/* ================= ЛЕВАЯ ПАНЕЛЬ ================= */
+function drawSide(){
+  const s = $('#side');
+  if (S.role === 'client'){
+    const list = kkts.filter(k => k.clientId === S.clientId), me = cl(S.clientId);
+    s.innerHTML = `
+      <section class="grp" style="flex:1 1 55%">
+        <div class="gh"><span>Моя техника (${list.length})</span></div>
+        <div class="gb"><div class="kv">${list.map(k=>kv(k.model, k.serial)).join('')}</div></div>
+      </section>
+      <section class="grp" style="flex:1 1 45%">
+        <div class="gh"><span>Организация</span></div>
+        <div class="gb"><div class="kv">${kv('ИНН', me.inn)}${kv('Адрес', me.address)}
+          ${kv('Контакт', me.contact)}${kv('Телефон', me.phone)}</div></div>
+      </section>
+      <div class="row" style="gap:4px">
+        <button class="btn btn-p" id="newReq">+ Заявка</button>
+        <button class="btn" id="callDisp">Связаться</button></div>`;
+    $('#newReq').onclick = () => newReq('client');
+    $('#callDisp').onclick = () => {
+      notify('dispatcher', `${cl(S.clientId).contact} запрашивает связь с сервисной службой`);
+      toast('Запрос отправлен', 'Диспетчер свяжется с вами', 'ok');
+    };
+  } else if (S.role === 'dispatcher'){
+    const c = st => S.requests.filter(r => r.status === st).length;
+    const qrow = (k, l, n) => `<tr data-q="${k}"><td>${l}</td><td>${n}</td></tr>`;
+    s.innerHTML = `
+      <section class="grp" style="flex:1 1 55%">
+        <div class="gh"><span>Очередь заявок</span></div>
+        <div class="gb" style="padding:0"><table>
+          <thead><tr><th style="width:62%">Статус</th><th>Заявок</th></tr></thead><tbody>
+          ${qrow('all','Все',S.requests.length)}${qrow('new','Новые',c('new'))}
+          ${qrow('accepted','Принятые',c('accepted'))}${qrow('progress','В работе',c('progress'))}
+          ${qrow('done','Выполненные',c('done'))}${qrow('over','Просроченные',S.requests.filter(isOver).length)}
+          </tbody></table></div>
+      </section>
+      <section class="grp" style="flex:1 1 45%">
+        <div class="gh"><span>Инженеры</span></div>
+        <div class="gb" style="padding:0"><table>
+          <thead><tr><th style="width:50%">Инженер</th><th style="width:26%">Зона</th><th>Актив.</th></tr></thead>
+          <tbody>${engineers.map(e=>`<tr data-eng="${e.id}"><td>${esc(e.name)}</td><td>${esc(e.zone)}</td>
+            <td>${S.requests.filter(r=>r.engineerId===e.id&&['new','accepted','progress'].includes(r.status)).length}</td></tr>`).join('')}
+          </tbody></table></div>
+      </section>
+      <button class="btn btn-p" id="newReqDisp">+ Ввести заявку</button>`;
+    $$('#side tr[data-q]').forEach(tr => tr.onclick = () => { S.dtab = tr.dataset.q; S.q=''; draw(); });
+    $$('#side tr[data-eng]').forEach(tr => tr.onclick = () => { S.engFilter = tr.dataset.eng; draw(); });
+    $('#newReqDisp').onclick = () => newReq('dispatcher');
+  } else {
+    const me = en(S.engId);
+    const pool = S.requests.filter(r => r.status==='new' && (!r.engineerId || r.engineerId===me.id));
+    const mine = S.requests.filter(r => r.engineerId===me.id && ['accepted','progress'].includes(r.status));
+    const rows = l => l.length ? l.map(r=>`<tr data-id="${r.id}"><td>${r.id}</td><td>${esc(cl(r.clientId).name)}</td></tr>`).join('')
+                               : '<tr class="empty"><td colspan="2">Пусто</td></tr>';
+    s.innerHTML = `
+      <section class="grp" style="flex:0 0 auto">
+        <div class="gh"><span>${esc(me.name)}</span></div>
+        <div class="gb"><div class="kv">${kv('Зона', me.zone)}${kv('Телефон', me.phone)}
+          ${kv('Доступно', pool.length)}${kv('В работе', mine.length)}</div></div>
+      </section>
+      <section class="grp" style="flex:1 1 60%">
+        <div class="gh"><span>Доступные (${pool.length})</span></div>
+        <div class="gb" style="padding:0"><table><thead><tr><th style="width:38%">Заявка</th><th>Клиент</th></tr></thead>
+          <tbody>${rows(pool)}</tbody></table></div>
+      </section>
+      <section class="grp" style="flex:1 1 40%">
+        <div class="gh"><span>Мои в работе (${mine.length})</span></div>
+        <div class="gb" style="padding:0"><table><thead><tr><th style="width:38%">Заявка</th><th>Клиент</th></tr></thead>
+          <tbody>${rows(mine)}</tbody></table></div>
+      </section>`;
+    $$('#side tr[data-id]').forEach(tr => tr.onclick = () => {
+      const r = rq(tr.dataset.id);
+      modal('Заявка ' + r.id, `<div class="kv">${reqKV(r)}${kv('Статус', ST[r.status][0])}${kv('Описание', r.problem)}
+        ${r.resolution ? kv('Решение', r.resolution) : ''}</div><div class="st">История</div>${tl(r)}`);
+    });
+  }
+}
+
+/* ================= КЛИЕНТ ================= */
+function viewClient(){
+  const my = S.requests.filter(r => r.clientId === S.clientId);
+  const act = r => ['new','accepted','progress'].includes(r.status);
+  let rows = my.filter({ active:act, done:r=>!act(r), all:()=>true }[S.tab]);
+  const q = S.q.trim().toLowerCase();
+  if (q) rows = rows.filter(r => (r.id+' '+r.type+' '+r.problem).toLowerCase().includes(q));
+  rows.sort((a,b) => new Date(b.createdAt) - new Date(a.createdAt));
+  const tabs = [['active','Активные'],['done','Завершённые'],['all','Все']];
+  return `
+  <div class="kpi">
+    <div><b>${my.filter(act).length}</b><span>Активных</span></div>
+    <div><b>${my.filter(r=>r.priority==='urgent'&&act(r)).length}</b><span>Аварийных</span></div>
+    <div><b>${my.filter(r=>r.status==='done').length}</b><span>Выполнено</span></div>
+    <div><b>${my.filter(isOver).length}</b><span>Просрочено</span></div>
+  </div>
+  <div class="row" style="gap:4px;margin-bottom:4px">
+    ${tabs.map(([k,l])=>`<button class="btn btn-sm ${S.tab===k?'btn-p':''}" data-tab="${k}">${l}</button>`).join('')}
+    <button class="btn btn-sm btn-p" id="vNew" style="flex:0 0 auto">+ Заявка</button>
+  </div>
+  <div class="fl"><input id="q" placeholder="Поиск: номер, тип, описание…" value="${esc(S.q)}"></div>
+  <div class="cards">${rows.length ? rows.map(r=>`
+    <div class="rc" data-id="${r.id}">
+      <div class="t"><b>${r.id}</b>${badge(r)}${r.priority==='urgent'?'<span class="b b-err">Аварийная</span>':''}
+        ${isOver(r)?'<span class="b b-err">Просрочена</span>':''}<span class="s">${esc(r.problem)}</span></div>
+      <div class="m"><span>${esc(r.type)}</span><span>${esc(kk(r.kktId).model||'—')}</span>
+        <span>${fmt(r.createdAt)}</span><span>${r.engineerId?esc(en(r.engineerId).name):'инженер не назначен'}</span></div>
+    </div>`).join('') : '<div class="ph">Заявок нет</div>'}</div>`;
+}
+
+function openReqClient(id){
+  const r = rq(id), can = ['new','accepted','progress'].includes(r.status);
+  modal('Заявка ' + r.id, `<div class="kv">${reqKV(r)}${kv('Описание', r.problem)}
+    ${r.resolution ? kv('Решение', r.resolution) : ''}</div><div class="st">История</div>${tl(r)}`,
+    `${can ? '<button class="btn" id="cancelBtn">Отменить заявку</button>' : ''}<button class="btn" data-x="mw">Закрыть</button>`);
+  if (can) $('#cancelBtn').onclick = () => {
+    r.status = 'cancelled';
+    r.history.push({ t:now(), text:'Заявка отменена клиентом', who:cl(r.clientId).contact });
+    notify('dispatcher', `${r.id} · заявка отменена клиентом ${cl(r.clientId).name}`);
+    closeM(); draw(); toast('Заявка отменена', r.id, 'warn');
+  };
+}
+
+/* одна форма на клиента и диспетчера */
+function newReq(kind){
+  const isDisp = kind === 'dispatcher';
+  modal(isDisp ? 'Ввод заявки диспетчером' : 'Новая заявка', `
+    ${isDisp ? `<div class="fl"><label>Клиент</label><select id="fClient">
+      ${clients.map(c=>`<option value="${c.id}">${esc(c.name)} · ИНН ${esc(c.inn)}</option>`).join('')}</select></div>` : ''}
+    <div class="fl"><label>Техника</label><select id="fKkt"></select></div>
+    <div class="row">
+      <div class="fl"><label>Тип работ</label><select id="fType">${TYPES.map(t=>`<option>${t}</option>`).join('')}</select></div>
+      <div class="fl"><label>Приоритет</label><select id="fPrio">
+        <option value="normal">Плановая (SLA 24 ч)</option><option value="urgent">Аварийная (SLA 4 ч)</option></select></div>
+    </div>
+    ${isDisp ? `<div class="fl"><label>Инженер</label><select id="fEng"><option value="">не назначать</option>
+      ${engineers.map(e=>`<option value="${e.id}">${esc(e.name)} · ${esc(e.zone)}</option>`).join('')}</select></div>` : ''}
+    <div class="fl"><label>Описание проблемы</label><textarea id="fProblem"></textarea>
+      <div class="err" id="eP">Не менее 10 символов</div></div>`,
+    `<button class="btn" data-x="mw">Отмена</button><button class="btn btn-p" id="fSend">Отправить</button>`);
+  const fill = () => {
+    const cid = isDisp ? $('#fClient').value : S.clientId;
+    $('#fKkt').innerHTML = kkts.filter(k => k.clientId === cid)
+      .map(k=>`<option value="${k.id}">${esc(k.model)} — SN ${esc(k.serial)}</option>`).join('') || '<option value="">—</option>';
+  };
+  if (isDisp) $('#fClient').onchange = fill;
+  fill();
+  $('#fSend').onclick = () => {
+    const p = $('#fProblem').value.trim();
+    if (p.length < 10){ $('#eP').classList.add('on'); return; }
+    const pr = $('#fPrio').value, h = pr === 'urgent' ? 4 : 24, t = now();
+    const engId = isDisp ? ($('#fEng').value || null) : null;
+    const r = { id:'ЗК-' + (++S.seq), clientId: isDisp ? $('#fClient').value : S.clientId,
+      kktId:$('#fKkt').value, type:$('#fType').value, priority:pr, problem:p, status:'new',
+      engineerId:engId, hours:h, createdAt:t, deadline:new Date(Date.now()+h*3600e3).toISOString(), resolution:'',
+      history:[{ t, text: isDisp ? 'Заявка создана диспетчером' : 'Заявка создана клиентом',
+                 who: isDisp ? 'Анна Смирнова' : cl(S.clientId).contact }] };
+    if (engId) notify('engineer', `${r.id} · назначена вам диспетчером`);
+    else notify('engineer', `Новая доступная заявка ${r.id}`);
+    if (isDisp) notify('client', `${r.id} · заявка зарегистрирована диспетчером`);
+    else notify('dispatcher', `${r.id} · новая заявка от ${cl(r.clientId).name}`);
+    S.requests.unshift(r); closeM(); S.tab = 'active'; S.dtab = 'all'; draw();
+    toast('Заявка создана', r.id, 'ok');
+  };
+}
+
+/* ================= ДИСПЕТЧЕР ================= */
+function viewDisp(){
+  let rows = S.dtab === 'all' ? [...S.requests]
+    : S.dtab === 'over' ? S.requests.filter(isOver)
+    : S.requests.filter(r => r.status === S.dtab);
+  if (S.engFilter !== 'all') rows = rows.filter(r => r.engineerId === S.engFilter);
+  const q = S.q.trim().toLowerCase();
+  if (q) rows = rows.filter(r => (r.id+' '+r.type+' '+cl(r.clientId).name+' '+kk(r.kktId).serial).toLowerCase().includes(q));
+  rows.sort((a,b) => new Date(b.createdAt) - new Date(a.createdAt));
+  return `
+  <div class="row" style="gap:4px;margin-bottom:4px">
+    <input id="q" style="flex:3" placeholder="Поиск: номер, клиент, серийный номер…" value="${esc(S.q)}">
+    <button class="btn btn-sm btn-p" id="vNew" style="flex:0 0 auto">+ Ввести заявку</button>
+  </div>
+  <table><thead><tr>
+    <th style="width:12%">Заявка</th><th style="width:24%">Клиент</th><th style="width:18%">Тип</th>
+    <th style="width:12%">Создана</th><th style="width:14%">Инженер</th><th style="width:12%">Статус</th><th style="width:8%">SLA</th>
+  </tr></thead><tbody>${rows.length ? rows.map(r=>`<tr data-id="${r.id}">
+    <td><b>${r.id}</b>${r.priority==='urgent'?' <span class="b b-err">!</span>':''}</td>
+    <td title="${esc(cl(r.clientId).name)}">${esc(cl(r.clientId).name)}</td>
+    <td title="${esc(r.type)}">${esc(r.type)}</td><td>${fmt(r.createdAt)}</td>
+    <td>${r.engineerId?esc(en(r.engineerId).name):'<span class="hint">—</span>'}</td>
+    <td>${badge(r)}</td><td>${isOver(r)?'<span class="b b-err">просроч.</span>':'<span class="hint">ок</span>'}</td>
+  </tr>`).join('') : '<tr class="empty"><td colspan="7">Заявок нет</td></tr>'}</tbody></table>`;
+}
+
+function openReqDisp(id){
+  const r = rq(id), can = ['new','accepted','progress'].includes(r.status);
+  modal('Заявка ' + r.id, `<div class="kv">${kv('Клиент', cl(r.clientId).name)}${kv('ИНН', cl(r.clientId).inn)}
+    ${kv('Адрес', cl(r.clientId).address)}${kv('Контакт', cl(r.clientId).contact + ' · ' + cl(r.clientId).phone)}
+    ${reqKV(r)}${kv('Описание', r.problem)}${r.resolution?kv('Решение', r.resolution):''}</div>
+    ${can?`<div class="fl" style="margin-top:8px"><label>Назначить инженера</label>
+      <div class="row"><select id="fEng"><option value="">— не назначен —</option>
+      ${engineers.map(e=>`<option value="${e.id}" ${r.engineerId===e.id?'selected':''}>${esc(e.name)} · ${esc(e.zone)}</option>`).join('')}
+      </select><button class="btn" id="assignBtn" style="flex:0 0 auto">Назначить</button></div></div>`:''}
+    <div class="st">История</div>${tl(r)}`,
+    `${can?'<button class="btn" id="remindBtn">Напомнить</button>':''}<button class="btn" data-x="mw">Закрыть</button>`);
+  if (!can) return;
+  $('#assignBtn').onclick = () => {
+    const v = $('#fEng').value;
+    r.engineerId = v || null;
+    r.history.push({ t:now(), text: v ? 'Назначен инженер ' + en(v).name : 'Назначение снято', who:'Анна Смирнова' });
+    if (v) notify('engineer', `${r.id} · назначена вам диспетчером`);
+    closeM(); draw(); toast(v ? 'Инженер назначен' : 'Назначение снято', v ? en(v).name : r.id, 'ok');
+  };
+  $('#remindBtn').onclick = () => {
+    if (!r.engineerId) return toast('Инженер не назначен', 'Сначала выберите инженера', 'warn');
+    notify('engineer', `${r.id} · напоминание диспетчера: требуется акцепт`);
+    toast('Уведомление отправлено', en(r.engineerId).name, 'ok');
+  };
+}
+
+/* ================= ИНЖЕНЕР ================= */
+function viewEng(){
+  const me = en(S.engId);
+  const sortFn = (a,b) => a.priority === b.priority
+    ? new Date(a.createdAt) - new Date(b.createdAt) : (a.priority === 'urgent' ? -1 : 1);
+  const pool = S.requests.filter(r => r.status==='new' && (!r.engineerId || r.engineerId===me.id)).sort(sortFn);
+  const mine = S.requests.filter(r => r.engineerId===me.id && ['accepted','progress'].includes(r.status)).sort(sortFn);
+  const block = (t, l, e) => `<div class="st">${t} (${l.length})</div>
+    <div class="cards" style="margin-bottom:6px">${l.length ? l.map(jobCard).join('') : `<div class="ph">${e}</div>`}</div>`;
+  return block('Доступные — требуют акцепта', pool, 'Доступных заявок нет') +
+         block('Мои в работе', mine, 'Нет заявок в работе');
+}
+
+function jobCard(r){
+  const me = en(S.engId);
+  return `<div class="job ${r.priority==='urgent'?'ur':''}">
+    <div class="h"><b>${r.id} · ${esc(r.type)}</b>${badge(r)}
+      ${r.priority==='urgent'?'<span class="b b-err">Аварийная</span>':''}
+      ${isOver(r)?'<span class="b b-err">Просрочена</span>':''}
+      ${r.engineerId===me.id&&r.status==='new'?'<span class="b b-cancel">Назначена вам</span>':''}</div>
+    <div>${esc(r.problem)}</div>
+    <dl><dt>Клиент</dt><dd>${esc(cl(r.clientId).name)}</dd>
+      <dt>Адрес</dt><dd>${esc(cl(r.clientId).address)}</dd>
+      <dt>Техника</dt><dd>${esc(kk(r.kktId).model||'—')} · SN ${esc(kk(r.kktId).serial||'—')}</dd>
+      <dt>Контакт</dt><dd>${esc(cl(r.clientId).contact)} · ${esc(cl(r.clientId).phone)}</dd>
+      <dt>SLA</dt><dd>до ${fmt(r.deadline)}</dd></dl>
+    <div class="a">
+      ${r.status==='new'?'<button class="btn btn-sm btn-p" data-act="accept" data-id="'+r.id+'">Акцептовать</button>':''}
+      ${r.status==='accepted'?'<button class="btn btn-sm" data-act="start" data-id="'+r.id+'">Начать работы</button>':''}
+      ${r.status==='progress'?'<button class="btn btn-sm btn-ok" data-act="done" data-id="'+r.id+'">Завершить</button>':''}
+    </div></div>`;
+}
+
+function act(id, kind){
+  const r = rq(id), me = en(S.engId), t = now();
+  if (kind === 'accept'){
+    Object.assign(r, { status:'accepted', engineerId:me.id });
+    r.history.push({ t, text:'Заявку принял инженер ' + me.name, who:me.name });
+    notify('dispatcher', `${r.id} · ИНЖЕНЕР ${me.name} АКЦЕПТОВАЛ заявку`);
+    notify('client', `${r.id} · заявку принял инженер ${me.name}`);
+    draw(); return toast('Заявка акцептована', r.id + ' · диспетчер уведомлён', 'ok');
+  }
+  if (kind === 'start'){
+    r.status = 'progress';
+    r.history.push({ t, text:'Инженер приступил к работам', who:me.name });
+    notify('dispatcher', `${r.id} · ${me.name} приступил к работам`);
+    draw(); return toast('Работы начаты', r.id);
+  }
+  modal('Завершение заявки ' + r.id, `
+    <div class="fl"><label>Что сделано</label><textarea id="fRes" placeholder="Замена термоголовки, регулировка протяжки…"></textarea>
+      <div class="err" id="eR">Не менее 15 символов</div></div>
+    <div class="row"><div class="fl"><label>Запчасти</label><input id="fParts" placeholder="Термоголовка, 1 шт."></div>
+      <div class="fl"><label>Стоимость, ₽</label><input id="fPrice" inputmode="numeric" placeholder="0"></div></div>`,
+    `<button class="btn" data-x="mw">Отмена</button><button class="btn btn-ok" id="fDone">Подтвердить</button>`);
+  $('#fDone').onclick = () => {
+    const res = $('#fRes').value.trim();
+    if (res.length < 15){ $('#eR').classList.add('on'); return; }
+    Object.assign(r, { status:'done', resolution:res, parts:$('#fParts').value.trim(), price:$('#fPrice').value.trim() });
+    r.history.push({ t:now(), text:'Заявка выполнена', who:me.name });
+    notify('dispatcher', `${r.id} · ИНЖЕНЕР ${me.name} ВЫПОЛНИЛ заявку`);
+    notify('client', `${r.id} · заявка выполнена`);
+    closeM(); draw(); toast('Заявка выполнена', r.id + ' · диспетчер уведомлён', 'ok');
+  };
+}
+
+/* ================= РЕНДЕР ================= */
+function draw(){
+  $$('.roles button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.role === S.role)));
+  $('#who').textContent = S.role === 'client' ? cl(S.clientId).name
+    : S.role === 'dispatcher' ? 'Анна Смирнова'
+    : en(S.engId).name + ' · ' + en(S.engId).zone;
+  bell(); drawSide();
+  const v = $('#view');
+  if (S.role === 'client'){
+    $('#cap').textContent = 'Сервис-деск клиента';
+    v.innerHTML = viewClient();
+    $$('#view [data-tab]').forEach(b => b.onclick = () => { S.tab = b.dataset.tab; S.q = ''; draw(); });
+    $$('#view .rc').forEach(c => c.onclick = () => openReqClient(c.dataset.id));
+    $('#vNew').onclick = () => newReq('client');
+  } else if (S.role === 'dispatcher'){
+    $('#cap').textContent = 'Пульт диспетчера' + (S.engFilter !== 'all' ? ' — ' + en(S.engFilter).name : '');
+    v.innerHTML = viewDisp();
+    $$('#view tr[data-id]').forEach(tr => tr.onclick = () => openReqDisp(tr.dataset.id));
+    $('#vNew').onclick = () => newReq('dispatcher');
+  } else {
+    $('#cap').textContent = 'Заявки инженера ' + en(S.engId).name;
+    v.innerHTML = viewEng();
+    $$('#view [data-act]').forEach(b => b.onclick = () => act(b.dataset.id, b.dataset.act));
+  }
+  const q = $('#q');
+  if (q) q.oninput = () => { const p = q.selectionStart; S.q = q.value; draw();
+    const n = $('#q'); if (n){ n.focus(); n.setSelectionRange(p,p); } };
+  $('#sR').textContent = `Заявок: ${S.requests.length} · новых: ${S.requests.filter(r=>r.status==='new').length} · просрочено: ${S.requests.filter(isOver).length}`;
+}
+
+/* ================= СОБЫТИЯ ================= */
+document.addEventListener('click', e => {
+  const x = e.target.closest('[data-x]');
+  if (x){ x.dataset.x === 'mw' ? closeM() : $('#' + x.dataset.x).classList.remove('on'); }
+  const rl = e.target.closest('.roles button');
+  if (rl){ S.role = rl.dataset.role; S.q = ''; closeM(); draw(); }
+});
+$('#bell').onclick = () => {
+  drawNotes(); $('#drw').classList.add('on');
+  myNotes().forEach(n => n.read = true); setTimeout(bell, 700);
+};
+$('#readAll').onclick = () => { myNotes().forEach(n => n.read = true); bell(); drawNotes(); };
+$('#reload').onclick = () => { seed(); closeM(); draw(); toast('Демо-данные сброшены'); };
+document.addEventListener('keydown', e => { if (e.key === 'Escape'){ closeM(); $('#drw').classList.remove('on'); } });
+(() => {
+  const sp = $('#vs'), side = $('#side'); let x = null;
+  sp.addEventListener('pointerdown', e => { x = e.clientX; sp.setPointerCapture(e.pointerId); });
+  sp.addEventListener('pointermove', e => {
+    if (x === null) return;
+    side.style.flex = '0 0 ' + Math.max(165, Math.min(430, side.getBoundingClientRect().width + e.clientX - x)) + 'px';
+    x = e.clientX;
+  });
+  ['pointerup','pointercancel'].forEach(k => sp.addEventListener(k, () => x = null));
+})();
+
+seed(); draw();
+setTimeout(() => toast('Демо-режим', 'Данные в памяти страницы'), 700);
+</script>
+
+
+</body></html>
