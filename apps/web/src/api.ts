@@ -1,0 +1,59 @@
+const BASE = '/api';
+
+async function request<T>(url: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(BASE + url, {
+    ...init,
+    headers: { 'Content-Type': 'application/json', ...init?.headers },
+  });
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    throw new ApiError(res.status, body.error || `Ошибка ${res.status}`);
+  }
+  return res.json();
+}
+
+export class ApiError extends Error {
+  constructor(public status: number, message: string) {
+    super(message);
+  }
+}
+
+export const api = {
+  naryads: {
+    list: (params: Record<string, string>) =>
+      request<any>('/naryads?' + new URLSearchParams(params)),
+    get: (id: number) => request<any>(`/naryads/${id}`),
+    create: (data: any) => request<any>('/naryads', { method: 'POST', body: JSON.stringify(data) }),
+    update: (id: number, data: any) =>
+      request<any>(`/naryads/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+    changeStatus: (id: number, data: any) =>
+      request<any>(`/naryads/${id}/status`, { method: 'POST', body: JSON.stringify(data) }),
+    grab: (id: number, executor_id: number) =>
+      request<any>(`/naryads/${id}/grab`, { method: 'POST', body: JSON.stringify({ executor_id }) }),
+  },
+  executors: {
+    list: () => request<any[]>('/executors'),
+    get: (id: number) => request<any>(`/executors/${id}`),
+    create: (data: any) => request<any>('/executors', { method: 'POST', body: JSON.stringify(data) }),
+    update: (id: number, data: any) =>
+      request<any>(`/executors/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+    invite: (id: number) =>
+      request<any>(`/executors/${id}/invite`, { method: 'POST', body: '{}' }),
+    setStatus: (id: number, status: string) =>
+      request<any>(`/executors/${id}/status`, { method: 'POST', body: JSON.stringify({ status }) }),
+  },
+  workTypes: {
+    list: () => request<any[]>('/work-types'),
+    create: (data: any) => request<any>('/work-types', { method: 'POST', body: JSON.stringify(data) }),
+    update: (id: number, data: any) =>
+      request<any>(`/work-types/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+  },
+  templates: {
+    list: () => request<any[]>('/templates'),
+    get: (id: number) => request<any>(`/templates/${id}`),
+    create: (data: any) => request<any>('/templates', { method: 'POST', body: JSON.stringify(data) }),
+    update: (id: number, data: any) =>
+      request<any>(`/templates/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+    remove: (id: number) => request<any>(`/templates/${id}`, { method: 'DELETE' }),
+  },
+};
