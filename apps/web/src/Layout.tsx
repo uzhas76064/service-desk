@@ -1,12 +1,18 @@
 import { NavLink, Outlet } from 'react-router';
+import { useAuth } from './auth.js';
 
 export function Layout() {
+  const { user, logout } = useAuth();
+
   return (
     <div className="app-layout">
       <div className="topbar">
         <div className="topbar-title">Наряды ККТ</div>
         <div className="topbar-spacer" />
-        <div className="topbar-user">Анна Смирнова</div>
+        <div className="topbar-user">
+          {user?.full_name}
+          <button className="btn btn-sm" style={{ marginLeft: 8 }} onClick={logout}>Выход</button>
+        </div>
       </div>
       <nav className="nav">
         <NavLink to="/naryads" className={({ isActive }) => isActive ? 'active' : ''}>Наряды</NavLink>

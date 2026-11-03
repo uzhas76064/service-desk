@@ -3,6 +3,7 @@ const BASE = '/api';
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(BASE + url, {
     ...init,
+    credentials: 'include',
     headers: { 'Content-Type': 'application/json', ...init?.headers },
   });
   if (!res.ok) {
@@ -19,6 +20,12 @@ export class ApiError extends Error {
 }
 
 export const api = {
+  auth: {
+    login: (data: { login: string; password: string }) =>
+      request<any>('/auth/login', { method: 'POST', body: JSON.stringify(data) }),
+    logout: () => request<any>('/auth/logout', { method: 'POST', body: '{}' }),
+    me: () => request<any>('/auth/me'),
+  },
   naryads: {
     list: (params: Record<string, string>) =>
       request<any>('/naryads?' + new URLSearchParams(params)),

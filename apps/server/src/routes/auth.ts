@@ -1,0 +1,59 @@
+import type { FastifyInstance } from 'fastify';
+import bcrypt from 'bcrypt';
+import { loginSchema } from '@service-desk/shared';
+import type { IUserRepo } from '../repos/interfaces.js';
+import { signToken, setAuthCookie, clearAuthCookie, requireAuth, verifyToken } from '../auth.js';
+
+const LOGIN_ATTEMPTS = new Map<string, { count: number; resetAt: number }>();
+const MAX_ATTEMPTS = 5;
+const WINDOW_MS = 15 * 60 * 1000;
+
+function checkRateLimit(ip: string): boolean {
+  const now = Date.now();
+  const entry = LOGIN_ATTEMPTS.get(ip);
+  if (!entry || entry.resetAt < now) {
+    LOGIN_ATTEMPTS.set(ip, { count: 1, resetAt: now + WINDOW_MS });
+    return true;
+  }
+  if (entry.count >= MAX_ATTEMPTS) return false;
+  entry.count++;
+  return true;
+}
+
+export function authRoutes(app: FastifyInstance, userRepo: IUserRepo) {
+  app.post('/api/auth/login', async (req, reply) => {
+    const ip = req.ip;
+    if (!checkRateLimit(ip)) {
+      return reply.status(429).send({ error: 'Слишком много попыток. Попробуйте через 15 минут.' });
+    }
+
+    const { login, password } = loginSchema.parse(req.body);
+    const user = await userRepo.getByLogin(login);
+
+    if (!user) {
+      return reply.status(401).send({ error: 'Неверный логин или пароль' });
+    }
+
+    const valid = await bcrypt.compare(password, user.password_hash);
+    if (!valid) {
+      return reply.status(401).send({ error: 'Неверный логин или пароль' });
+    }
+
+    const token = signToken({ userId: user.id, role: user.role });
+    setAuthCookie(reply, token);
+
+    return { id: user.id, login: user.login, full_name: user.full_name, role: user.role };
+  });
+
+  app.post('/api/auth/logout', async (_req, reply) => {
+    clearAuthCookie(reply);
+    return { ok: true };
+  });
+
+  app.get('/api/auth/me', { preHandler: requireAuth }, async (req) => {
+    const { userId } = (req as any).user;
+    const user = await userRepo.getById(userId);
+    if (!user) throw { statusCode: 401, message: 'Пользователь не найден' };
+    return { id: user.id, login: user.login, full_name: user.full_name, role: user.role };
+  });
+}

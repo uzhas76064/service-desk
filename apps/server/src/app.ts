@@ -1,41 +1,67 @@
 import Fastify from 'fastify';
 import cors from '@fastify/cors';
+import cookie from '@fastify/cookie';
 import { ZodError } from 'zod';
 import { MemoryNaryadRepo, MemoryExecutorRepo, MemoryWorkTypeRepo, MemoryTemplateRepo, MemoryUserRepo } from './repos/memory/index.js';
+import { MysqlNaryadRepo, MysqlExecutorRepo, MysqlWorkTypeRepo, MysqlTemplateRepo, MysqlUserRepo } from './repos/mysql/index.js';
 import { NaryadService } from './services/naryad.service.js';
 import { naryadRoutes } from './routes/naryads.js';
 import { executorRoutes } from './routes/executors.js';
 import { workTypeRoutes } from './routes/work-types.js';
 import { templateRoutes } from './routes/templates.js';
+import { authRoutes } from './routes/auth.js';
+import { getPool } from './db.js';
+import type { IUserRepo } from './repos/interfaces.js';
 
-export async function buildApp() {
+export interface AppContext {
+  userRepo: IUserRepo;
+}
+
+export async function buildApp(opts?: { repo?: 'memory' | 'mysql' }) {
+  const repoMode = opts?.repo ?? (process.env.REPO === 'memory' ? 'memory' : process.env.DB_HOST ? 'mysql' : 'memory');
   const app = Fastify({ logger: false });
 
-  await app.register(cors, { origin: true });
+  await app.register(cors, { origin: true, credentials: true });
+  await app.register(cookie);
 
   app.setErrorHandler((error, _req, reply) => {
     if (error instanceof ZodError) {
       const messages = error.errors.map((e) => e.message).join('; ');
       return reply.status(400).send({ error: messages });
     }
+    if ((error as any).statusCode === 401) {
+      return reply.status(401).send({ error: error.message || 'Не авторизован' });
+    }
     console.error(error);
     reply.status(500).send({ error: 'Внутренняя ошибка сервера' });
   });
 
-  const naryadRepo = new MemoryNaryadRepo();
-  const executorRepo = new MemoryExecutorRepo();
-  const workTypeRepo = new MemoryWorkTypeRepo();
-  const templateRepo = new MemoryTemplateRepo();
-  const _userRepo = new MemoryUserRepo();
+  let naryadRepo, executorRepo, workTypeRepo, templateRepo, userRepo: IUserRepo;
+
+  if (repoMode === 'mysql') {
+    const pool = getPool();
+    naryadRepo = new MysqlNaryadRepo(pool);
+    executorRepo = new MysqlExecutorRepo(pool);
+    workTypeRepo = new MysqlWorkTypeRepo(pool);
+    templateRepo = new MysqlTemplateRepo(pool);
+    userRepo = new MysqlUserRepo(pool);
+  } else {
+    naryadRepo = new MemoryNaryadRepo();
+    executorRepo = new MemoryExecutorRepo();
+    workTypeRepo = new MemoryWorkTypeRepo();
+    templateRepo = new MemoryTemplateRepo();
+    userRepo = new MemoryUserRepo();
+  }
 
   const naryadService = new NaryadService(naryadRepo);
 
+  authRoutes(app, userRepo);
   naryadRoutes(app, naryadService);
   executorRoutes(app, executorRepo);
   workTypeRoutes(app, workTypeRepo);
   templateRoutes(app, templateRepo);
 
-  app.get('/api/health', async () => ({ status: 'ok' }));
+  app.get('/api/health', async () => ({ status: 'ok', repo: repoMode }));
 
   return app;
 }

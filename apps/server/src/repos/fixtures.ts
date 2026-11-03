@@ -8,8 +8,8 @@ const d = (offset: number) => {
 };
 
 export const users: User[] = [
-  { id: 1, login: 'admin', password_hash: '$2b$10$placeholder', full_name: 'Администратор', role: 'admin', active: true, created_at: now },
-  { id: 2, login: 'manager', password_hash: '$2b$10$placeholder', full_name: 'Анна Смирнова', role: 'manager', active: true, created_at: now },
+  { id: 1, login: 'admin', password_hash: '$2b$10$dgl4k6cittCgr0OYBpb5guc4xLFhTLjBP5GCOSF9qxR2YuFx1FJEW', full_name: 'Администратор', role: 'admin', active: true, created_at: now },
+  { id: 2, login: 'manager', password_hash: '$2b$10$dgl4k6cittCgr0OYBpb5guc4xLFhTLjBP5GCOSF9qxR2YuFx1FJEW', full_name: 'Анна Смирнова', role: 'manager', active: true, created_at: now },
 ];
 
 export const executors: Executor[] = [
