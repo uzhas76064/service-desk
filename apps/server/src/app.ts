@@ -69,6 +69,15 @@ export async function buildApp(opts?: { repo?: 'memory' | 'mysql' }) {
   templateRoutes(app, templateRepo);
   importRoutes(app, importService, importBatchRepo);
 
+  if (process.env.NODE_ENV === 'production') {
+    const webDist = new URL('../../web/dist', import.meta.url).pathname.replace(/^\/([A-Z]:)/, '$1');
+    app.register(import('@fastify/static'), { root: webDist, wildcard: false });
+    app.setNotFoundHandler((req, reply) => {
+      if (req.url.startsWith('/api/')) return reply.status(404).send({ error: 'Не найдено' });
+      return reply.sendFile('index.html');
+    });
+  }
+
   app.get('/api/health', async () => ({ status: 'ok', repo: repoMode }));
 
   (app as any).appContext = { userRepo, executorRepo, naryadRepo } satisfies AppContext;
