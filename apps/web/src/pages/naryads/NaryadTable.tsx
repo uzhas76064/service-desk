@@ -1,0 +1,125 @@
+import { StatusBadge, PriorityBadge } from '../../components/StatusBadge.js';
+import { formatDate } from '../../utils.js';
+
+type SortBy = 'id' | 'planned_date' | 'status' | 'org_name' | 'created_at';
+
+interface TableProps {
+  groups: Map<string, any[]>;
+  executorMap: Map<number, string>;
+  executors: any[];
+  wtMap: Map<number, string>;
+  sortBy: SortBy;
+  sortDir: string;
+  onToggleSort: (col: SortBy) => void;
+  onRowClick: (id: number) => void;
+  onAssign: (id: number, eid: number | null, ver: number) => void;
+}
+
+function SortIcon({ col, sortBy, sortDir }: { col: SortBy; sortBy: SortBy; sortDir: string }) {
+  const active = sortBy === col;
+  return (
+    <span className={`sort-icon${active ? ' sort-active' : ''}`}>
+      <span className={`sort-asc${active && sortDir === 'asc' ? ' on' : ''}`} />
+      <span className={`sort-desc${active && sortDir === 'desc' ? ' on' : ''}`} />
+    </span>
+  );
+}
+
+export function NaryadTable({ groups, executorMap, executors, wtMap, sortBy, sortDir, onToggleSort, onRowClick, onAssign }: TableProps) {
+  return (
+    <div className="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th className="sortable" style={{ width: '5%' }} onClick={() => onToggleSort('id')}>№<SortIcon col="id" sortBy={sortBy} sortDir={sortDir} /></th>
+            <th className="sortable" style={{ width: '22%' }} onClick={() => onToggleSort('org_name')}>Организация<SortIcon col="org_name" sortBy={sortBy} sortDir={sortDir} /></th>
+            <th style={{ width: '14%' }}>Адрес</th>
+            <th className="sortable" style={{ width: '10%' }} onClick={() => onToggleSort('planned_date')}>Дата<SortIcon col="planned_date" sortBy={sortBy} sortDir={sortDir} /></th>
+            <th style={{ width: '6%' }}>Время</th>
+            <th className="sortable" style={{ width: '10%' }} onClick={() => onToggleSort('status')}>Статус<SortIcon col="status" sortBy={sortBy} sortDir={sortDir} /></th>
+            <th style={{ width: '12%' }}>Исполнитель</th>
+            <th style={{ width: '14%' }}>Виды работ</th>
+            <th style={{ width: '5%' }}>Тип</th>
+          </tr>
+        </thead>
+        <tbody>
+          {[...groups.entries()].map(([label, items]) => (
+            <GroupRows
+              key={label}
+              label={label}
+              items={items}
+              executors={executors}
+              wtMap={wtMap}
+              onRowClick={onRowClick}
+              onAssign={onAssign}
+            />
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function GroupRows({ label, items, executors, wtMap, onRowClick, onAssign }: {
+  label: string;
+  items: any[];
+  executors: any[];
+  wtMap: Map<number, string>;
+  onRowClick: (id: number) => void;
+  onAssign: (id: number, eid: number | null, ver: number) => void;
+}) {
+  return (
+    <>
+      {label !== '__all__' && (
+        <tr>
+          <td colSpan={9} style={{
+            background: 'linear-gradient(#f9e0c8, #f2c9a5)',
+            fontWeight: 'bold', fontStyle: 'italic', fontSize: 12, color: '#7a3f14',
+            padding: '4px 8px', borderBottom: '1px solid #c08b56',
+          }}>
+            {label} ({items.length})
+          </td>
+        </tr>
+      )}
+      {items.map((r) => (
+        <tr key={r.id} onClick={() => onRowClick(r.id)}>
+          <td><strong>{r.id}</strong></td>
+          <td>
+            <div style={{ fontWeight: 600 }}>{r.org_name || r.title}</div>
+            {r.org_name && r.title !== r.org_name && (
+              <div style={{ fontSize: 11, color: '#8a7a6a', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {r.title}
+              </div>
+            )}
+          </td>
+          <td style={{ fontSize: 12 }}>{r.address || '—'}</td>
+          <td>{formatDate(r.planned_date)}</td>
+          <td>{r.planned_time?.slice(0, 5) || '—'}</td>
+          <td>
+            <StatusBadge status={r.status} />
+            <PriorityBadge priority={r.priority} />
+          </td>
+          <td onClick={(e) => e.stopPropagation()}>
+            <select
+              style={{ fontSize: 12, padding: '2px 4px', border: '1px solid #dcb591', borderRadius: 3, width: '100%' }}
+              value={r.executor_id || ''}
+              onChange={(e) => {
+                const val = e.target.value ? Number(e.target.value) : null;
+                onAssign(r.id, val, r.version);
+              }}
+            >
+              <option value="">— не назначен —</option>
+              {executors.map((ex: any) => (
+                <option key={ex.id} value={ex.id}>{ex.full_name}</option>
+              ))}
+            </select>
+          </td>
+          <td style={{ fontSize: 11 }}>
+            {r.work_items?.map((wi: any) => wtMap.get(wi.work_type_id) || `#${wi.work_type_id}`).join(', ') || '—'}
+          </td>
+          <td><span className={`onsite-tag ${r.is_onsite ? 'onsite-yes' : 'onsite-no'}`}>{r.is_onsite ? 'Выезд' : 'Удал.'}</span></td>
+        </tr>
+      ))}
+    </>
+  );
+}

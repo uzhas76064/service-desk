@@ -1,9 +1,10 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { api } from '../api.js';
-import { useToast } from '../components/Toast.js';
-import { Modal } from '../components/Modal.js';
-import { Confirm } from '../components/Confirm.js';
+import { api } from '../../api.js';
+import { useToast } from '../../components/Toast.js';
+import { Modal } from '../../components/Modal.js';
+import { Confirm } from '../../components/Confirm.js';
+import { ExecutorForm } from './ExecutorForm.js';
 
 const STATUS_LABELS: Record<string, string> = {
   invited: 'Приглашён',
@@ -119,31 +120,12 @@ export function ExecutorList() {
       )}
 
       {editModal && (
-        <Modal title={editModal.id ? 'Редактировать исполнителя' : 'Новый исполнитель'} onClose={() => setEditModal(null)} footer={
-          <>
-            <button className="btn" onClick={() => setEditModal(null)}>Отмена</button>
-            <button className="btn btn-primary" onClick={handleSave}
-              disabled={createMut.isPending || updateMut.isPending || !editModal.full_name}>
-              {createMut.isPending || updateMut.isPending ? 'Сохранение...' : 'Сохранить'}
-            </button>
-          </>
-        }>
-          <div className="form-group">
-            <label className="form-label">ФИО *</label>
-            <input className="form-input" value={editModal.full_name}
-              onChange={(e) => setEditModal({ ...editModal, full_name: e.target.value })} />
-          </div>
-          <div className="form-group">
-            <label className="form-label">Телефон</label>
-            <input className="form-input" value={editModal.phone || ''}
-              onChange={(e) => setEditModal({ ...editModal, phone: e.target.value })} />
-          </div>
-          <div className="form-group">
-            <label className="form-label">Зона</label>
-            <input className="form-input" value={editModal.zone || ''}
-              onChange={(e) => setEditModal({ ...editModal, zone: e.target.value })} />
-          </div>
-        </Modal>
+        <ExecutorForm
+          editModal={editModal}
+          setEditModal={setEditModal}
+          onSave={handleSave}
+          isPending={createMut.isPending || updateMut.isPending}
+        />
       )}
 
       {disableConfirm !== null && (

@@ -1,5 +1,7 @@
 import { useSearchParams } from 'react-router';
 
+export type FilterParams = ReturnType<typeof useFilterParams>;
+
 export function useFilterParams(defaults: Record<string, string> = {}) {
   const [searchParams, setSearchParams] = useSearchParams();
 

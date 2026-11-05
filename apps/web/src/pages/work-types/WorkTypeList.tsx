@@ -1,8 +1,8 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { api } from '../api.js';
-import { useToast } from '../components/Toast.js';
-import { Modal } from '../components/Modal.js';
+import { api } from '../../api.js';
+import { useToast } from '../../components/Toast.js';
+import { Modal } from '../../components/Modal.js';
 
 export function WorkTypeList() {
   const toast = useToast();

@@ -1,0 +1,62 @@
+import { useParams, useNavigate } from 'react-router';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { api } from '../../api.js';
+import { useToast } from '../../components/Toast.js';
+import { StatusBadge, PriorityBadge } from '../../components/StatusBadge.js';
+import { NaryadInfo } from './NaryadInfo.js';
+import { StatusActions } from './StatusActions.js';
+
+export function NaryadDetail() {
+  const { id } = useParams();
+  const nav = useNavigate();
+  const toast = useToast();
+  const qc = useQueryClient();
+
+  const { data: naryad, isLoading, error } = useQuery({
+    queryKey: ['naryad', id],
+    queryFn: () => api.naryads.get(Number(id)),
+  });
+
+  const { data: executors } = useQuery({ queryKey: ['executors'], queryFn: api.executors.list });
+  const { data: workTypes } = useQuery({ queryKey: ['work-types'], queryFn: api.workTypes.list });
+
+  const statusMut = useMutation({
+    mutationFn: (data: any) => api.naryads.changeStatus(Number(id), data),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['naryad', id] });
+      qc.invalidateQueries({ queryKey: ['naryads'] });
+      toast({ title: 'Статус изменён', type: 'success' });
+    },
+    onError: (e: Error) => toast({ title: 'Ошибка', message: e.message, type: 'error' }),
+  });
+
+  if (isLoading) return <div className="loading">Загрузка...</div>;
+  if (error) return <div className="error-msg">{(error as Error).message}</div>;
+  if (!naryad) return <div className="empty">Наряд не найден</div>;
+
+  const n = naryad;
+  const executorMap = new Map((executors || []).map((e: any) => [e.id, e]));
+  const wtMap = new Map((workTypes || []).map((w: any) => [w.id, w]));
+  const executor = n.executor_id ? executorMap.get(n.executor_id) : null;
+
+  return (
+    <div>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
+        <button className="btn btn-sm" onClick={() => nav('/naryads')}>← Назад</button>
+        <h2 style={{ margin: 0, color: 'var(--st)' }}>Наряд №{n.id}</h2>
+        <StatusBadge status={n.status} />
+        <PriorityBadge priority={n.priority} />
+        <div style={{ flex: 1 }} />
+        <button className="btn" onClick={() => nav(`/naryads/${n.id}/edit`)}>Редактировать</button>
+        <button className="btn" onClick={() => nav(`/naryads/new?copy=${n.id}`)}>Создать такой же</button>
+      </div>
+
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 300px', gap: 12, alignItems: 'start' }}>
+        <NaryadInfo naryad={n} executor={executor} wtMap={wtMap} />
+        <div>
+          <StatusActions naryad={n} onStatusChange={(p) => statusMut.mutate(p)} isPending={statusMut.isPending} />
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -51,16 +51,32 @@ apps/web/
   src/styles.css            Дизайн из макета (оранжевая палитра)
   src/pages/
     Login.tsx               Форма входа (логин/пароль)
-    NaryadList.tsx           Список: поиск, фильтры (статус, исполнитель, даты, выезд,
-                            просроченные), группировка по датам, быстрое назначение,
-                            пагинация, хоткеи (N — новый, / — поиск)
-    NaryadDetail.tsx         Карточка: все поля, work items, журнал событий,
-                            кнопки смены статуса с модальными окнами
-    NaryadForm.tsx           Создание/редактирование: выбор шаблона, work items
-    ExecutorList.tsx         CRUD исполнителей, invite-ссылка, вкл/выкл
-    WorkTypeList.tsx         CRUD видов работ (coefficient, sort, active)
-    TemplateList.tsx         CRUD шаблонов (+ удаление)
-    ImportPage.tsx           Визард: загрузка → маппинг → результат, история импортов
+    naryads/
+      index.ts              Barrel: NaryadList, NaryadDetail, NaryadForm
+      NaryadList.tsx         Оркестратор списка: запросы, сортировка, пагинация, хоткеи
+      NaryadFilters.tsx      Панель фильтров (статус, исполнитель, даты, выезд, просроченные)
+      NaryadTable.tsx        Таблица с группировкой по датам, быстрое назначение
+      NaryadDetail.tsx       Оркестратор карточки: запросы, мутация статуса
+      NaryadInfo.tsx         Информация наряда: поля, work items, журнал событий
+      StatusActions.tsx      Кнопки смены статуса, модальные окна
+      NaryadForm.tsx         Создание/редактирование: выбор шаблона
+      WorkItemsEditor.tsx    Редактор видов работ в наряде (add/remove)
+    executors/
+      index.ts              Barrel: ExecutorList
+      ExecutorList.tsx       CRUD исполнителей, invite-ссылка, вкл/выкл
+      ExecutorForm.tsx       Модальная форма исполнителя
+    work-types/
+      index.ts              Barrel: WorkTypeList
+      WorkTypeList.tsx       CRUD видов работ (coefficient, sort, active)
+    templates/
+      index.ts              Barrel: TemplateList
+      TemplateList.tsx       CRUD шаблонов (+ удаление)
+    import/
+      index.ts              Barrel: ImportPage
+      ImportPage.tsx         Визард-контейнер: загрузка → маппинг → результат
+      MappingStep.tsx        Маппинг колонок + предпросмотр
+      ImportResult.tsx       Результат импорта: статистика + ошибки
+      ImportHistory.tsx      История пакетов импорта
   src/components/
     StatusBadge.tsx          Бейджи статусов и приоритетов
     Modal.tsx                Модальное окно

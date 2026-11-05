@@ -4,13 +4,11 @@ import { ToastProvider } from './components/Toast.js';
 import { AuthProvider, useAuth } from './auth.js';
 import { Layout } from './Layout.js';
 import { Login } from './pages/Login.js';
-import { NaryadList } from './pages/NaryadList.js';
-import { NaryadDetail } from './pages/NaryadDetail.js';
-import { NaryadForm } from './pages/NaryadForm.js';
-import { ExecutorList } from './pages/ExecutorList.js';
-import { WorkTypeList } from './pages/WorkTypeList.js';
-import { TemplateList } from './pages/TemplateList.js';
-import { ImportPage } from './pages/ImportPage.js';
+import { NaryadList, NaryadDetail, NaryadForm } from './pages/naryads/index.js';
+import { ExecutorList } from './pages/executors/index.js';
+import { WorkTypeList } from './pages/work-types/index.js';
+import { TemplateList } from './pages/templates/index.js';
+import { ImportPage } from './pages/import/index.js';
 import './styles.css';
 
 const qc = new QueryClient({
