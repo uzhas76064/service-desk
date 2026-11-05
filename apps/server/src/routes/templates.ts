@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { createTemplateSchema, updateTemplateSchema } from '@service-desk/shared';
 import type { ITemplateRepo } from '../repos/interfaces.js';
+import type { JwtPayload } from '../auth.js';
 
 export function templateRoutes(app: FastifyInstance, repo: ITemplateRepo) {
   app.get('/api/templates', async () => repo.list());
@@ -13,7 +14,8 @@ export function templateRoutes(app: FastifyInstance, repo: ITemplateRepo) {
 
   app.post('/api/templates', async (req, reply) => {
     const data = createTemplateSchema.parse(req.body);
-    return reply.status(201).send(await repo.create(data, 2));
+    const user = (req as any).user as JwtPayload;
+    return reply.status(201).send(await repo.create(data, user.userId));
   });
 
   app.put<{ Params: { id: string } }>('/api/templates/:id', async (req, reply) => {

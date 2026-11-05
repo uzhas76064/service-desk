@@ -5,9 +5,9 @@ import { NotificationService } from './bot/notifications.js';
 const port = Number(process.env.PORT) || 3000;
 
 const app = await buildApp();
-const { executorRepo, naryadRepo } = app.appContext;
+const { executorRepo, naryadRepo, workTypeRepo } = app.appContext;
 
-const bot = createBot(executorRepo, naryadRepo);
+const bot = createBot(executorRepo, naryadRepo, workTypeRepo);
 
 if (bot) {
   bot.start({ onStart: () => console.log('Telegram bot started') });

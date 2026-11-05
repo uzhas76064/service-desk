@@ -7,9 +7,9 @@ export function getPool(): mysql.Pool {
     pool = mysql.createPool({
       host: process.env.DB_HOST || 'localhost',
       port: Number(process.env.DB_PORT) || 3306,
-      user: process.env.DB_USER || 'service_desk',
-      password: process.env.DB_PASSWORD || 'service_desk',
-      database: process.env.DB_NAME || 'service_desk',
+      user: process.env.DB_USER || 'servicedesk',
+      password: process.env.DB_PASSWORD || 'servicedesk',
+      database: process.env.DB_NAME || 'servicedesk',
       waitForConnections: true,
       connectionLimit: 10,
       charset: 'utf8mb4',

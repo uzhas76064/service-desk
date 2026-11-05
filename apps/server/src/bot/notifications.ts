@@ -46,6 +46,8 @@ export class NotificationService {
         date_to: endStr,
         page: 1,
         per_page: 200,
+        sort_by: 'planned_date',
+        sort_dir: 'asc',
       });
 
       for (const naryad of result.data) {

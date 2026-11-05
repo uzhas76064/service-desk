@@ -1,5 +1,5 @@
 import { Bot, InlineKeyboard, GrammyError, HttpError } from 'grammy';
-import type { IExecutorRepo, INaryadRepo } from '../repos/interfaces.js';
+import type { IExecutorRepo, INaryadRepo, IWorkTypeRepo } from '../repos/interfaces.js';
 import { canTransition } from '@service-desk/shared';
 import type { NaryadStatus, Executor, NaryadDetail } from '@service-desk/shared';
 
@@ -19,7 +19,7 @@ function formatNaryadShort(n: { id: number; title: string; status: NaryadStatus;
   return `#${n.id} ${n.title}${date}\n📊 ${STATUS_LABELS_RU[n.status]}${addr}`;
 }
 
-function formatNaryadDetail(n: NaryadDetail): string {
+function formatNaryadDetail(n: NaryadDetail, wtNames: Map<number, string>): string {
   const lines: string[] = [
     `📋 <b>Наряд #${n.id}</b>`,
     `<b>${n.title}</b>`,
@@ -34,14 +34,15 @@ function formatNaryadDetail(n: NaryadDetail): string {
   if (n.work_items.length > 0) {
     lines.push('\n<b>Работы:</b>');
     for (const wi of n.work_items) {
-      lines.push(`  • ${wi.work_type_id} × ${wi.qty}`);
+      const name = wtNames.get(wi.work_type_id) || `#${wi.work_type_id}`;
+      lines.push(`  • ${name} × ${wi.qty}`);
     }
   }
   if (n.priority === 'urgent') lines.push('\n⚡ <b>Срочный</b>');
   return lines.join('\n');
 }
 
-export function createBot(executorRepo: IExecutorRepo, naryadRepo: INaryadRepo) {
+export function createBot(executorRepo: IExecutorRepo, naryadRepo: INaryadRepo, workTypeRepo: IWorkTypeRepo) {
   const token = process.env.BOT_TOKEN;
   if (!token) {
     console.log('BOT_TOKEN not set, Telegram bot disabled');
@@ -49,6 +50,13 @@ export function createBot(executorRepo: IExecutorRepo, naryadRepo: INaryadRepo) 
   }
 
   const bot = new Bot(token);
+
+  let wtNames = new Map<number, string>();
+  async function refreshWorkTypes() {
+    const types = await workTypeRepo.list();
+    wtNames = new Map(types.map((t) => [t.id, t.name]));
+  }
+  refreshWorkTypes().catch(() => {});
 
   bot.command('start', async (ctx) => {
     const param = ctx.match;
@@ -130,6 +138,8 @@ export function createBot(executorRepo: IExecutorRepo, naryadRepo: INaryadRepo) 
       executor_id: executor.id,
       page: 1,
       per_page: 20,
+      sort_by: 'planned_date',
+      sort_dir: 'asc',
     });
 
     const active = result.data.filter((n) =>
@@ -154,6 +164,8 @@ export function createBot(executorRepo: IExecutorRepo, naryadRepo: INaryadRepo) 
       executor_id: executor.id,
       page: 1,
       per_page: 50,
+      sort_by: 'planned_date',
+      sort_dir: 'asc',
     });
 
     if (result.data.length === 0) {
@@ -232,7 +244,8 @@ export function createBot(executorRepo: IExecutorRepo, naryadRepo: INaryadRepo) 
 
     const kb = buildStatusKeyboard(naryad.id, naryad.status);
     await ctx.answerCallbackQuery();
-    await ctx.reply(formatNaryadDetail(naryad), { parse_mode: 'HTML', reply_markup: kb });
+    if (!wtNames.size) await refreshWorkTypes();
+    await ctx.reply(formatNaryadDetail(naryad, wtNames), { parse_mode: 'HTML', reply_markup: kb });
   });
 
   bot.catch((err) => {

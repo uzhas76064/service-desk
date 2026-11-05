@@ -1,21 +1,28 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { buildApp } from '../app.js';
 import type { FastifyInstance } from 'fastify';
+import { loginAsAdmin } from '../test-utils.js';
 
 let app: FastifyInstance;
+let cookie: string;
 
 beforeAll(async () => {
   app = await buildApp();
   await app.ready();
+  cookie = await loginAsAdmin(app);
 });
 
 afterAll(async () => {
   await app.close();
 });
 
+function auth() {
+  return { headers: { cookie } };
+}
+
 describe('GET /api/naryads', () => {
   it('returns paginated list', async () => {
-    const res = await app.inject({ method: 'GET', url: '/api/naryads?per_page=5' });
+    const res = await app.inject({ method: 'GET', url: '/api/naryads?per_page=5', ...auth() });
     expect(res.statusCode).toBe(200);
     const body = res.json();
     expect(body.data).toHaveLength(5);
@@ -25,7 +32,7 @@ describe('GET /api/naryads', () => {
   });
 
   it('filters by status', async () => {
-    const res = await app.inject({ method: 'GET', url: '/api/naryads?status=new&per_page=100' });
+    const res = await app.inject({ method: 'GET', url: '/api/naryads?status=new&per_page=100', ...auth() });
     const body = res.json();
     for (const n of body.data) {
       expect(n.status).toBe('new');
@@ -33,7 +40,7 @@ describe('GET /api/naryads', () => {
   });
 
   it('filters by executor_id', async () => {
-    const res = await app.inject({ method: 'GET', url: '/api/naryads?executor_id=1&per_page=100' });
+    const res = await app.inject({ method: 'GET', url: '/api/naryads?executor_id=1&per_page=100', ...auth() });
     const body = res.json();
     for (const n of body.data) {
       expect(n.executor_id).toBe(1);
@@ -41,7 +48,7 @@ describe('GET /api/naryads', () => {
   });
 
   it('searches by text', async () => {
-    const res = await app.inject({ method: 'GET', url: '/api/naryads?search=Ромашка&per_page=100' });
+    const res = await app.inject({ method: 'GET', url: '/api/naryads?search=Ромашка&per_page=100', ...auth() });
     const body = res.json();
     expect(body.data.length).toBeGreaterThan(0);
     for (const n of body.data) {
@@ -51,8 +58,8 @@ describe('GET /api/naryads', () => {
   });
 
   it('paginates correctly', async () => {
-    const res1 = await app.inject({ method: 'GET', url: '/api/naryads?per_page=3&page=1' });
-    const res2 = await app.inject({ method: 'GET', url: '/api/naryads?per_page=3&page=2' });
+    const res1 = await app.inject({ method: 'GET', url: '/api/naryads?per_page=3&page=1', ...auth() });
+    const res2 = await app.inject({ method: 'GET', url: '/api/naryads?per_page=3&page=2', ...auth() });
     const page1 = res1.json().data;
     const page2 = res2.json().data;
     expect(page1).toHaveLength(3);
@@ -61,11 +68,16 @@ describe('GET /api/naryads', () => {
     const ids2 = page2.map((n: any) => n.id);
     expect(ids1).not.toEqual(ids2);
   });
+
+  it('returns 401 without auth', async () => {
+    const res = await app.inject({ method: 'GET', url: '/api/naryads' });
+    expect(res.statusCode).toBe(401);
+  });
 });
 
 describe('GET /api/naryads/:id', () => {
   it('returns naryad with items and events', async () => {
-    const res = await app.inject({ method: 'GET', url: '/api/naryads/1' });
+    const res = await app.inject({ method: 'GET', url: '/api/naryads/1', ...auth() });
     expect(res.statusCode).toBe(200);
     const body = res.json();
     expect(body.id).toBe(1);
@@ -75,7 +87,7 @@ describe('GET /api/naryads/:id', () => {
   });
 
   it('returns 404 for missing naryad', async () => {
-    const res = await app.inject({ method: 'GET', url: '/api/naryads/99999' });
+    const res = await app.inject({ method: 'GET', url: '/api/naryads/99999', ...auth() });
     expect(res.statusCode).toBe(404);
   });
 });
@@ -83,7 +95,7 @@ describe('GET /api/naryads/:id', () => {
 describe('POST /api/naryads', () => {
   it('creates a new naryad', async () => {
     const res = await app.inject({
-      method: 'POST', url: '/api/naryads',
+      method: 'POST', url: '/api/naryads', ...auth(),
       payload: {
         title: 'Тестовый наряд',
         org_name: 'ООО Тест',
@@ -102,7 +114,7 @@ describe('POST /api/naryads', () => {
 
   it('validates required title', async () => {
     const res = await app.inject({
-      method: 'POST', url: '/api/naryads',
+      method: 'POST', url: '/api/naryads', ...auth(),
       payload: { org_name: 'ООО Тест' },
     });
     expect(res.statusCode).toBe(400);
@@ -112,13 +124,13 @@ describe('POST /api/naryads', () => {
 describe('PUT /api/naryads/:id', () => {
   it('updates naryad with correct version', async () => {
     const create = await app.inject({
-      method: 'POST', url: '/api/naryads',
+      method: 'POST', url: '/api/naryads', ...auth(),
       payload: { title: 'Для обновления' },
     });
     const created = create.json();
 
     const res = await app.inject({
-      method: 'PUT', url: `/api/naryads/${created.id}`,
+      method: 'PUT', url: `/api/naryads/${created.id}`, ...auth(),
       payload: { title: 'Обновлённый наряд', version: created.version },
     });
     expect(res.statusCode).toBe(200);
@@ -128,18 +140,18 @@ describe('PUT /api/naryads/:id', () => {
 
   it('returns 409 on version conflict', async () => {
     const create = await app.inject({
-      method: 'POST', url: '/api/naryads',
+      method: 'POST', url: '/api/naryads', ...auth(),
       payload: { title: 'Конфликт версий' },
     });
     const created = create.json();
 
     await app.inject({
-      method: 'PUT', url: `/api/naryads/${created.id}`,
+      method: 'PUT', url: `/api/naryads/${created.id}`, ...auth(),
       payload: { title: 'Первое обновление', version: created.version },
     });
 
     const res = await app.inject({
-      method: 'PUT', url: `/api/naryads/${created.id}`,
+      method: 'PUT', url: `/api/naryads/${created.id}`, ...auth(),
       payload: { title: 'Второе с той же версией', version: created.version },
     });
     expect(res.statusCode).toBe(409);
@@ -149,13 +161,13 @@ describe('PUT /api/naryads/:id', () => {
 describe('POST /api/naryads/:id/status', () => {
   it('transitions new → accepted', async () => {
     const create = await app.inject({
-      method: 'POST', url: '/api/naryads',
+      method: 'POST', url: '/api/naryads', ...auth(),
       payload: { title: 'Для перехода' },
     });
     const n = create.json();
 
     const res = await app.inject({
-      method: 'POST', url: `/api/naryads/${n.id}/status`,
+      method: 'POST', url: `/api/naryads/${n.id}/status`, ...auth(),
       payload: { status: 'accepted', version: n.version },
     });
     expect(res.statusCode).toBe(200);
@@ -164,26 +176,26 @@ describe('POST /api/naryads/:id/status', () => {
 
   it('transitions accepted → in_progress → done', async () => {
     const create = await app.inject({
-      method: 'POST', url: '/api/naryads',
+      method: 'POST', url: '/api/naryads', ...auth(),
       payload: { title: 'Полный цикл' },
     });
     let n = create.json();
 
     let res = await app.inject({
-      method: 'POST', url: `/api/naryads/${n.id}/status`,
+      method: 'POST', url: `/api/naryads/${n.id}/status`, ...auth(),
       payload: { status: 'accepted', version: n.version },
     });
     n = res.json();
 
     res = await app.inject({
-      method: 'POST', url: `/api/naryads/${n.id}/status`,
+      method: 'POST', url: `/api/naryads/${n.id}/status`, ...auth(),
       payload: { status: 'in_progress', version: n.version },
     });
     n = res.json();
     expect(n.status).toBe('in_progress');
 
     res = await app.inject({
-      method: 'POST', url: `/api/naryads/${n.id}/status`,
+      method: 'POST', url: `/api/naryads/${n.id}/status`, ...auth(),
       payload: { status: 'done', version: n.version, resolution: 'Замена ФН выполнена' },
     });
     n = res.json();
@@ -194,13 +206,13 @@ describe('POST /api/naryads/:id/status', () => {
 
   it('rejects invalid transition new → done', async () => {
     const create = await app.inject({
-      method: 'POST', url: '/api/naryads',
+      method: 'POST', url: '/api/naryads', ...auth(),
       payload: { title: 'Невалидный переход' },
     });
     const n = create.json();
 
     const res = await app.inject({
-      method: 'POST', url: `/api/naryads/${n.id}/status`,
+      method: 'POST', url: `/api/naryads/${n.id}/status`, ...auth(),
       payload: { status: 'done', version: n.version },
     });
     expect(res.statusCode).toBe(422);
@@ -208,13 +220,13 @@ describe('POST /api/naryads/:id/status', () => {
 
   it('rejects transition with wrong version', async () => {
     const create = await app.inject({
-      method: 'POST', url: '/api/naryads',
+      method: 'POST', url: '/api/naryads', ...auth(),
       payload: { title: 'Конфликт версий статуса' },
     });
     const n = create.json();
 
     const res = await app.inject({
-      method: 'POST', url: `/api/naryads/${n.id}/status`,
+      method: 'POST', url: `/api/naryads/${n.id}/status`, ...auth(),
       payload: { status: 'accepted', version: 999 },
     });
     expect(res.statusCode).toBe(409);
@@ -222,13 +234,13 @@ describe('POST /api/naryads/:id/status', () => {
 
   it('sets cancel_reason on cancellation', async () => {
     const create = await app.inject({
-      method: 'POST', url: '/api/naryads',
+      method: 'POST', url: '/api/naryads', ...auth(),
       payload: { title: 'Для отмены' },
     });
     const n = create.json();
 
     const res = await app.inject({
-      method: 'POST', url: `/api/naryads/${n.id}/status`,
+      method: 'POST', url: `/api/naryads/${n.id}/status`, ...auth(),
       payload: { status: 'cancelled', version: n.version, cancel_reason: 'Клиент отказался' },
     });
     expect(res.statusCode).toBe(200);
@@ -240,7 +252,7 @@ describe('POST /api/naryads/:id/status', () => {
 describe('POST /api/naryads/:id/grab', () => {
   it('grabs naryad from pool', async () => {
     const create = await app.inject({
-      method: 'POST', url: '/api/naryads',
+      method: 'POST', url: '/api/naryads', ...auth(),
       payload: { title: 'Для пула' },
     });
     const n = create.json();
@@ -248,7 +260,7 @@ describe('POST /api/naryads/:id/grab', () => {
     expect(n.executor_id).toBeNull();
 
     const res = await app.inject({
-      method: 'POST', url: `/api/naryads/${n.id}/grab`,
+      method: 'POST', url: `/api/naryads/${n.id}/grab`, ...auth(),
       payload: { executor_id: 1 },
     });
     expect(res.statusCode).toBe(200);
@@ -257,13 +269,13 @@ describe('POST /api/naryads/:id/grab', () => {
 
   it('fails to grab already assigned naryad', async () => {
     const create = await app.inject({
-      method: 'POST', url: '/api/naryads',
+      method: 'POST', url: '/api/naryads', ...auth(),
       payload: { title: 'Уже назначен', executor_id: 2 },
     });
     const n = create.json();
 
     const res = await app.inject({
-      method: 'POST', url: `/api/naryads/${n.id}/grab`,
+      method: 'POST', url: `/api/naryads/${n.id}/grab`, ...auth(),
       payload: { executor_id: 3 },
     });
     expect(res.statusCode).toBe(409);

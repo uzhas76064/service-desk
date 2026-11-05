@@ -5,7 +5,7 @@ import type {
 } from '@service-desk/shared';
 import { canTransition, normalizePhone } from '@service-desk/shared';
 import type { INaryadRepo, Actor } from '../interfaces.js';
-import { VersionConflictError, InvalidTransitionError } from '../memory/naryad.repo.js';
+import { VersionConflictError, InvalidTransitionError } from '../errors.js';
 
 export class MysqlNaryadRepo implements INaryadRepo {
   constructor(private pool: Pool) {}
@@ -51,7 +51,8 @@ export class MysqlNaryadRepo implements INaryadRepo {
       [...params, filter.per_page, offset],
     );
 
-    const data = await Promise.all(rows.map((r) => this.withItems(r as Naryad)));
+    const naryads = rows.map((r) => this.mapNaryad(r));
+    const data = await this.withItemsBatch(naryads);
     return { data, total, page: filter.page, per_page: filter.per_page };
   }
 
@@ -361,11 +362,19 @@ export class MysqlNaryadRepo implements INaryadRepo {
     );
   }
 
-  private async withItems(n: Naryad): Promise<NaryadWithItems> {
+  private async withItemsBatch(naryads: Naryad[]): Promise<NaryadWithItems[]> {
+    if (!naryads.length) return [];
+    const ids = naryads.map((n) => n.id);
     const [items] = await this.pool.query<RowDataPacket[]>(
-      'SELECT * FROM naryad_work_items WHERE naryad_id = ? ORDER BY id', [n.id],
+      `SELECT * FROM naryad_work_items WHERE naryad_id IN (${ids.map(() => '?').join(',')}) ORDER BY id`, ids,
     );
-    return { ...n, work_items: items as NaryadWorkItem[] };
+    const itemsByNaryad = new Map<number, NaryadWorkItem[]>();
+    for (const item of items) {
+      const list = itemsByNaryad.get(item.naryad_id) || [];
+      list.push(item as NaryadWorkItem);
+      itemsByNaryad.set(item.naryad_id, list);
+    }
+    return naryads.map((n) => ({ ...n, work_items: itemsByNaryad.get(n.id) || [] }));
   }
 
   private mapNaryad(row: RowDataPacket): Naryad {

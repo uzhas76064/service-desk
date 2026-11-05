@@ -2,11 +2,19 @@ import type { FastifyInstance } from 'fastify';
 import bcrypt from 'bcrypt';
 import { loginSchema } from '@service-desk/shared';
 import type { IUserRepo } from '../repos/interfaces.js';
-import { signToken, setAuthCookie, clearAuthCookie, requireAuth, verifyToken } from '../auth.js';
+import { signToken, setAuthCookie, clearAuthCookie } from '../auth.js';
 
 const LOGIN_ATTEMPTS = new Map<string, { count: number; resetAt: number }>();
 const MAX_ATTEMPTS = 5;
 const WINDOW_MS = 15 * 60 * 1000;
+const CLEANUP_INTERVAL = 60 * 60 * 1000;
+
+setInterval(() => {
+  const now = Date.now();
+  for (const [ip, entry] of LOGIN_ATTEMPTS) {
+    if (entry.resetAt < now) LOGIN_ATTEMPTS.delete(ip);
+  }
+}, CLEANUP_INTERVAL).unref();
 
 function checkRateLimit(ip: string): boolean {
   const now = Date.now();
@@ -50,7 +58,7 @@ export function authRoutes(app: FastifyInstance, userRepo: IUserRepo) {
     return { ok: true };
   });
 
-  app.get('/api/auth/me', { preHandler: requireAuth }, async (req) => {
+  app.get('/api/auth/me', async (req) => {
     const { userId } = (req as any).user;
     const user = await userRepo.getById(userId);
     if (!user) throw { statusCode: 401, message: 'Пользователь не найден' };

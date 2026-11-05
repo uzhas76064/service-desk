@@ -13,12 +13,14 @@ import { authRoutes } from './routes/auth.js';
 import { importRoutes } from './routes/import.js';
 import { ImportService } from './services/import.service.js';
 import { getPool } from './db.js';
-import type { IUserRepo, IExecutorRepo, INaryadRepo } from './repos/interfaces.js';
+import { requireAuth } from './auth.js';
+import type { IUserRepo, IExecutorRepo, INaryadRepo, IWorkTypeRepo } from './repos/interfaces.js';
 
 export interface AppContext {
   userRepo: IUserRepo;
   executorRepo: IExecutorRepo;
   naryadRepo: INaryadRepo;
+  workTypeRepo: IWorkTypeRepo;
 }
 
 declare module 'fastify' {
@@ -68,6 +70,13 @@ export async function buildApp(opts?: { repo?: 'memory' | 'mysql' }) {
   const naryadService = new NaryadService(naryadRepo);
   const importService = new ImportService(importBatchRepo, naryadRepo);
 
+  const PUBLIC_PATHS = new Set(['/api/auth/login', '/api/auth/logout', '/api/health']);
+  app.addHook('preHandler', (req, reply, done) => {
+    const path = req.url.split('?')[0];
+    if (PUBLIC_PATHS.has(path) || !path.startsWith('/api/')) return done();
+    requireAuth(req, reply, done);
+  });
+
   authRoutes(app, userRepo);
   naryadRoutes(app, naryadService);
   executorRoutes(app, executorRepo);
@@ -86,7 +95,7 @@ export async function buildApp(opts?: { repo?: 'memory' | 'mysql' }) {
 
   app.get('/api/health', async () => ({ status: 'ok', repo: repoMode }));
 
-  app.appContext = { userRepo, executorRepo, naryadRepo };
+  app.appContext = { userRepo, executorRepo, naryadRepo, workTypeRepo };
 
   return app;
 }

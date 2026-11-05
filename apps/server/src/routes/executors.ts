@@ -1,5 +1,5 @@
 import type { FastifyInstance } from 'fastify';
-import { createExecutorSchema, updateExecutorSchema } from '@service-desk/shared';
+import { createExecutorSchema, updateExecutorSchema, setExecutorStatusSchema } from '@service-desk/shared';
 import type { IExecutorRepo } from '../repos/interfaces.js';
 
 export function executorRoutes(app: FastifyInstance, repo: IExecutorRepo) {
@@ -29,8 +29,8 @@ export function executorRoutes(app: FastifyInstance, repo: IExecutorRepo) {
   });
 
   app.post<{ Params: { id: string } }>('/api/executors/:id/status', async (req, reply) => {
-    const { status } = req.body as { status: string };
-    const result = await repo.setStatus(Number(req.params.id), status as 'active' | 'disabled');
+    const { status } = setExecutorStatusSchema.parse(req.body);
+    const result = await repo.setStatus(Number(req.params.id), status);
     if (!result) return reply.status(404).send({ error: 'Исполнитель не найден' });
     return result;
   });

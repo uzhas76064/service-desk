@@ -1,21 +1,28 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { buildApp } from '../app.js';
 import type { FastifyInstance } from 'fastify';
+import { loginAsAdmin } from '../test-utils.js';
 
 let app: FastifyInstance;
+let cookie: string;
 
 beforeAll(async () => {
   app = await buildApp();
   await app.ready();
+  cookie = await loginAsAdmin(app);
 });
 
 afterAll(async () => {
   await app.close();
 });
 
+function auth() {
+  return { headers: { cookie } };
+}
+
 describe('GET /api/work-types', () => {
   it('returns sorted list', async () => {
-    const res = await app.inject({ method: 'GET', url: '/api/work-types' });
+    const res = await app.inject({ method: 'GET', url: '/api/work-types', ...auth() });
     expect(res.statusCode).toBe(200);
     const body = res.json();
     expect(body).toBeInstanceOf(Array);
@@ -29,7 +36,7 @@ describe('GET /api/work-types', () => {
 describe('POST /api/work-types', () => {
   it('creates a work type', async () => {
     const res = await app.inject({
-      method: 'POST', url: '/api/work-types',
+      method: 'POST', url: '/api/work-types', ...auth(),
       payload: { name: 'Тестовый вид', coefficient: 1.5, sort: 100 },
     });
     expect(res.statusCode).toBe(201);
@@ -42,7 +49,7 @@ describe('POST /api/work-types', () => {
 
   it('validates required name', async () => {
     const res = await app.inject({
-      method: 'POST', url: '/api/work-types',
+      method: 'POST', url: '/api/work-types', ...auth(),
       payload: { coefficient: 1 },
     });
     expect(res.statusCode).toBe(400);
@@ -52,13 +59,13 @@ describe('POST /api/work-types', () => {
 describe('PUT /api/work-types/:id', () => {
   it('updates a work type', async () => {
     const create = await app.inject({
-      method: 'POST', url: '/api/work-types',
+      method: 'POST', url: '/api/work-types', ...auth(),
       payload: { name: 'Для обновления', coefficient: 1 },
     });
     const wt = create.json();
 
     const res = await app.inject({
-      method: 'PUT', url: `/api/work-types/${wt.id}`,
+      method: 'PUT', url: `/api/work-types/${wt.id}`, ...auth(),
       payload: { name: 'Обновлённый', coefficient: 2, active: false },
     });
     expect(res.statusCode).toBe(200);

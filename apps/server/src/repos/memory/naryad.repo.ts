@@ -4,7 +4,10 @@ import type {
 } from '@service-desk/shared';
 import { canTransition, normalizePhone } from '@service-desk/shared';
 import type { INaryadRepo, Actor } from '../interfaces.js';
+import { VersionConflictError, InvalidTransitionError } from '../errors.js';
 import * as fix from '../fixtures.js';
+
+export { VersionConflictError, InvalidTransitionError };
 
 export class MemoryNaryadRepo implements INaryadRepo {
   private naryads: Naryad[] = [...fix.naryads];
@@ -291,14 +294,3 @@ export class MemoryNaryadRepo implements INaryadRepo {
   }
 }
 
-export class VersionConflictError extends Error {
-  constructor() {
-    super('Наряд был изменён другим пользователем. Обновите страницу и попробуйте снова.');
-  }
-}
-
-export class InvalidTransitionError extends Error {
-  constructor(public from: string, public to: string) {
-    super(`Переход из «${from}» в «${to}» невозможен`);
-  }
-}

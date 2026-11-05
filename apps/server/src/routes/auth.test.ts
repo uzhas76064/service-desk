@@ -1,26 +1,15 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { buildApp } from '../app.js';
 import type { FastifyInstance } from 'fastify';
+import { extractCookie, loginAsAdmin } from '../test-utils.js';
 
 let app: FastifyInstance;
 let adminCookie: string;
 
-function extractCookie(res: any): string | undefined {
-  const setCookie = res.headers['set-cookie'];
-  if (!setCookie) return undefined;
-  const raw = Array.isArray(setCookie) ? setCookie[0] : setCookie;
-  return raw.split(';')[0];
-}
-
 beforeAll(async () => {
   app = await buildApp();
   await app.ready();
-  const res = await app.inject({
-    method: 'POST',
-    url: '/api/auth/login',
-    payload: { login: 'admin', password: 'admin123' },
-  });
-  adminCookie = extractCookie(res)!;
+  adminCookie = await loginAsAdmin(app);
 });
 
 afterAll(async () => {
@@ -112,7 +101,6 @@ describe('POST /api/auth/logout', () => {
     });
     expect(res.statusCode).toBe(200);
     expect(res.json().ok).toBe(true);
-    const setCookie = res.headers['set-cookie'];
-    expect(setCookie).toBeDefined();
+    expect(res.headers['set-cookie']).toBeDefined();
   });
 });

@@ -66,6 +66,14 @@ export const listNaryadsSchema = z.object({
   per_page: z.coerce.number().int().min(1).max(200).default(50),
 });
 
+export const grabNaryadSchema = z.object({
+  executor_id: z.number().int().positive(),
+});
+
+export const setExecutorStatusSchema = z.object({
+  status: z.enum(['active', 'disabled']),
+});
+
 export const createExecutorSchema = z.object({
   full_name: z.string().min(1, 'Имя обязательно').max(128),
   phone: z.string().max(20).nullish(),

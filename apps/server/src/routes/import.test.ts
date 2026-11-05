@@ -1,24 +1,15 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { buildApp } from '../app.js';
 import type { FastifyInstance } from 'fastify';
+import { loginAsAdmin } from '../test-utils.js';
 
 let app: FastifyInstance;
 let cookie: string;
 
-function extractCookie(res: any): string {
-  const raw = Array.isArray(res.headers['set-cookie']) ? res.headers['set-cookie'][0] : res.headers['set-cookie'];
-  return raw.split(';')[0];
-}
-
 beforeAll(async () => {
   app = await buildApp() as any;
   await app.ready();
-  const login = await app.inject({
-    method: 'POST',
-    url: '/api/auth/login',
-    payload: { login: 'admin', password: 'admin123' },
-  });
-  cookie = extractCookie(login);
+  cookie = await loginAsAdmin(app);
 });
 
 afterAll(async () => {
