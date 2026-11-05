@@ -149,8 +149,30 @@ th {
   white-space: nowrap;
   user-select: none;
 }
-th[style*="cursor"] { transition: background 0.15s; }
-th[style*="cursor"]:hover { background: #e8c49a; }
+th.sortable { cursor: pointer; transition: background 0.15s; }
+th.sortable:hover { background: #e8c49a; }
+
+/* Sort indicators */
+.sort-icon {
+  display: inline-flex; flex-direction: column; vertical-align: middle;
+  margin-left: 4px; gap: 1px;
+}
+.sort-asc, .sort-desc {
+  width: 0; height: 0;
+  border-left: 4px solid transparent; border-right: 4px solid transparent;
+}
+.sort-asc { border-bottom: 5px solid #c4a07a; }
+.sort-desc { border-top: 5px solid #c4a07a; }
+.sort-asc.on { border-bottom-color: #5f3a17; }
+.sort-desc.on { border-top-color: #5f3a17; }
+
+/* Onsite/remote tag */
+.onsite-tag {
+  display: inline-block; font-size: 11px; padding: 1px 6px;
+  border-radius: 3px; white-space: nowrap;
+}
+.onsite-yes { background: #fce0c4; color: #8a4a1c; }
+.onsite-no { background: #e8e0d8; color: #6a5a4a; }
 td {
   border-bottom: 1px solid #f0e2d3;
   padding: 5px 8px;

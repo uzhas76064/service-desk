@@ -26,6 +26,11 @@ export function NaryadList() {
     queryFn: api.executors.list,
   });
 
+  const { data: workTypes } = useQuery({
+    queryKey: ['work-types'],
+    queryFn: api.workTypes.list,
+  });
+
   const assignMut = useMutation({
     mutationFn: ({ id, executor_id, version }: { id: number; executor_id: number | null; version: number }) =>
       api.naryads.update(id, { executor_id, version }),
@@ -44,6 +49,7 @@ export function NaryadList() {
   }, [nav]);
 
   const executorMap = new Map((executors || []).map((e: any) => [e.id, e.full_name]));
+  const wtMap = new Map((workTypes || []).map((w: any) => [w.id, w.name]));
 
   const sortBy = fp.get('sort_by') as SortBy || 'planned_date';
   const sortDir = fp.get('sort_dir') || 'asc';
@@ -54,9 +60,14 @@ export function NaryadList() {
       fp.set({ sort_by: col, sort_dir: 'asc', page: '1' });
     }
   }
-  function sortIcon(col: SortBy) {
-    if (sortBy !== col) return ' ↕';
-    return sortDir === 'asc' ? ' ↑' : ' ↓';
+  function SortIcon({ col }: { col: SortBy }) {
+    const active = sortBy === col;
+    return (
+      <span className={`sort-icon${active ? ' sort-active' : ''}`}>
+        <span className={`sort-asc${active && sortDir === 'asc' ? ' on' : ''}`} />
+        <span className={`sort-desc${active && sortDir === 'desc' ? ' on' : ''}`} />
+      </span>
+    );
   }
 
   const today = new Date().toISOString().slice(0, 10);
@@ -135,15 +146,15 @@ export function NaryadList() {
           <table>
             <thead>
               <tr>
-                <th style={{ width: '5%', cursor: 'pointer' }} onClick={() => toggleSort('id')}>№{sortIcon('id')}</th>
-                <th style={{ width: '22%', cursor: 'pointer' }} onClick={() => toggleSort('org_name')}>Организация / Описание{sortIcon('org_name')}</th>
+                <th className="sortable" style={{ width: '5%' }} onClick={() => toggleSort('id')}>№<SortIcon col="id" /></th>
+                <th className="sortable" style={{ width: '22%' }} onClick={() => toggleSort('org_name')}>Организация<SortIcon col="org_name" /></th>
                 <th style={{ width: '14%' }}>Адрес</th>
-                <th style={{ width: '10%', cursor: 'pointer' }} onClick={() => toggleSort('planned_date')}>Дата{sortIcon('planned_date')}</th>
-                <th style={{ width: '10%' }}>Время</th>
-                <th style={{ width: '10%', cursor: 'pointer' }} onClick={() => toggleSort('status')}>Статус{sortIcon('status')}</th>
-                <th style={{ width: '14%' }}>Исполнитель</th>
-                <th style={{ width: '10%' }}>Виды работ</th>
-                <th style={{ width: '5%' }}></th>
+                <th className="sortable" style={{ width: '10%' }} onClick={() => toggleSort('planned_date')}>Дата<SortIcon col="planned_date" /></th>
+                <th style={{ width: '6%' }}>Время</th>
+                <th className="sortable" style={{ width: '10%' }} onClick={() => toggleSort('status')}>Статус<SortIcon col="status" /></th>
+                <th style={{ width: '12%' }}>Исполнитель</th>
+                <th style={{ width: '14%' }}>Виды работ</th>
+                <th style={{ width: '5%' }}>Тип</th>
               </tr>
             </thead>
             <tbody>
@@ -154,6 +165,7 @@ export function NaryadList() {
                   items={items}
                   executorMap={executorMap}
                   executors={executors || []}
+                  wtMap={wtMap}
                   onRowClick={(id) => nav(`/naryads/${id}`)}
                   onAssign={(id, eid, ver) => assignMut.mutate({ id, executor_id: eid, version: ver })}
                 />
@@ -182,11 +194,12 @@ export function NaryadList() {
   );
 }
 
-function GroupRows({ label, items, executorMap, executors, onRowClick, onAssign }: {
+function GroupRows({ label, items, executorMap, executors, wtMap, onRowClick, onAssign }: {
   label: string;
   items: any[];
   executorMap: Map<number, string>;
   executors: any[];
+  wtMap: Map<number, string>;
   onRowClick: (id: number) => void;
   onAssign: (id: number, eid: number | null, ver: number) => void;
 }) {
@@ -237,9 +250,9 @@ function GroupRows({ label, items, executorMap, executors, onRowClick, onAssign 
             </select>
           </td>
           <td style={{ fontSize: 11 }}>
-            {r.work_items?.map((wi: any) => wi.work_type_id).join(', ') || '—'}
+            {r.work_items?.map((wi: any) => wtMap.get(wi.work_type_id) || `#${wi.work_type_id}`).join(', ') || '—'}
           </td>
-          <td>{r.is_onsite ? '🔧' : '💻'}</td>
+          <td><span className={`onsite-tag ${r.is_onsite ? 'onsite-yes' : 'onsite-no'}`}>{r.is_onsite ? 'Выезд' : 'Удал.'}</span></td>
         </tr>
       ))}
     </>
