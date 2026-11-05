@@ -1,149 +1,247 @@
 # Наряды ККТ — CLAUDE.md
 
 ## Проект
-Онлайн-замена MS Access для управления нарядами на обслуживание ККТ.
+Онлайн-замена MS Access для управления нарядами на обслуживание ККТ (контрольно-кассовой техники).
 Менеджер работает в веб-панели, исполнитель — через Telegram-бот.
 
 ## Стек
 - **Бэкенд:** Node.js 22, TypeScript (strict), Fastify 5
-- **БД:** MySQL 8, `mysql2/promise`, чистый SQL, репозитории с интерфейсами
-- **Бот:** grammY, long polling в одном процессе с сервером
-- **Фронтенд:** Vite, React 19, React Router, TanStack Query, react-hook-form + zod
+- **БД:** MySQL 8.4, `mysql2/promise`, чистый SQL, репозитории с интерфейсами
+- **Бот:** grammY, long polling, один процесс с HTTP-сервером
+- **Фронтенд:** Vite 6, React 19, React Router 7, TanStack Query, react-hook-form + zod
 - **Стили:** CSS с переменными, без UI-фреймворков
-- **Тесты:** vitest
-- **Валидация:** zod, схемы в `packages/shared`
+- **Тесты:** Vitest (66 тестов)
+- **Валидация:** zod (схемы в `packages/shared`)
+- **Импорт:** ExcelJS (.xlsx), csv-parse (.csv/.tsv)
+- **Деплой:** PM2, `@fastify/static` для SPA
 
 ## Структура
 ```
 apps/server/
-  src/index.ts              Fastify + bot startup
-  src/app.ts                buildApp() — создание приложения, выбор repo mode
-  src/auth.ts               JWT (signToken, verifyToken, requireAuth hook)
+  src/index.ts              Точка входа: buildApp() + bot + notifications + listen
+  src/app.ts                buildApp(): Fastify, выбор repo mode, маршруты, SPA fallback
+  src/auth.ts               JWT: signToken, verifyToken, requireAuth, cookie sd_token
   src/db.ts                 MySQL connection pool (getPool/closePool)
-  src/repos/interfaces.ts   Интерфейсы репозиториев (INaryadRepo, IExecutorRepo, etc.)
-  src/repos/fixtures.ts     Синтетические фикстуры (50 нарядов, 2 пользователя)
-  src/repos/memory/         In-memory реализации
-  src/repos/mysql/          MySQL реализации (FOR UPDATE, транзакции)
+  src/migrate.ts            Раннер миграций (schema_migrations)
+  src/repos/interfaces.ts   Интерфейсы: INaryadRepo, IExecutorRepo, IWorkTypeRepo,
+                            ITemplateRepo, IUserRepo, IImportBatchRepo
+  src/repos/fixtures.ts     Фикстуры: 50 нарядов, 5 исполнителей, 2 пользователя
+  src/repos/memory/         In-memory реализации (REPO=memory)
+  src/repos/mysql/          MySQL реализации (FOR UPDATE, транзакции, FULLTEXT)
   src/services/
     naryad.service.ts       Бизнес-логика нарядов
-    import.service.ts       Парсинг Excel/CSV, маппинг колонок, импорт
+    import.service.ts       Парсинг Excel/CSV, автоподбор колонок, построчный импорт
   src/routes/
+    auth.ts                 POST /api/auth/login|logout, GET /api/auth/me (rate limiting)
     naryads.ts              CRUD + статусы + grab
-    executors.ts            CRUD + invite + activate
+    executors.ts            CRUD + invite + activate + status
     work-types.ts           CRUD
     templates.ts            CRUD + DELETE
-    auth.ts                 Login/logout/me (rate limiting)
-    import.ts               Upload/parse/run/batches
+    import.ts               multipart upload: parse, run, batches
   src/bot/
-    index.ts                grammY бот (команды, inline-кнопки)
-    notifications.ts        Напоминания за N дней до planned_date
+    index.ts                grammY бот: /start, /my, /all, /help, inline-кнопки статусов
+    notifications.ts        NotificationService: напоминания за N дней до planned_date
 apps/web/
-  src/App.tsx               BrowserRouter, AuthProvider, AuthGate
-  src/Layout.tsx            Topbar, навигация, logout
-  src/auth.tsx              AuthProvider + useAuth hook
-  src/api.ts                Fetch-обёртка для всех API
+  src/App.tsx               BrowserRouter, QueryClient, AuthProvider, AuthGate, маршруты
+  src/Layout.tsx            Topbar (имя + Выход), навигация (5 разделов)
+  src/auth.tsx              AuthProvider + useAuth hook (login/logout/me)
+  src/api.ts                Fetch-обёртка: credentials:'include', ApiError, все эндпоинты
+  src/hooks.ts              useFilterParams (синхронизация фильтров с URL)
+  src/utils.ts              formatDate() — DD.MM.YYYY из ISO/YYYY-MM-DD
+  src/styles.css            Дизайн из макета (оранжевая палитра)
   src/pages/
-    NaryadList.tsx           Список с фильтрами, группировкой по датам
-    NaryadDetail.tsx         Карточка наряда, события, смена статуса
-    NaryadForm.tsx           Создание/редактирование, шаблоны, work items
-    ExecutorList.tsx         CRUD исполнителей, invite
-    WorkTypeList.tsx         CRUD видов работ
-    TemplateList.tsx         CRUD шаблонов
-    ImportPage.tsx           Визард импорта (upload → mapping → result)
-    Login.tsx                Страница входа
+    Login.tsx               Форма входа (логин/пароль)
+    NaryadList.tsx           Список: поиск, фильтры (статус, исполнитель, даты, выезд,
+                            просроченные), группировка по датам, быстрое назначение,
+                            пагинация, хоткеи (N — новый, / — поиск)
+    NaryadDetail.tsx         Карточка: все поля, work items, журнал событий,
+                            кнопки смены статуса с модальными окнами
+    NaryadForm.tsx           Создание/редактирование: выбор шаблона, work items
+    ExecutorList.tsx         CRUD исполнителей, invite-ссылка, вкл/выкл
+    WorkTypeList.tsx         CRUD видов работ (coefficient, sort, active)
+    TemplateList.tsx         CRUD шаблонов (+ удаление)
+    ImportPage.tsx           Визард: загрузка → маппинг → результат, история импортов
   src/components/
     StatusBadge.tsx          Бейджи статусов и приоритетов
     Modal.tsx                Модальное окно
     Toast.tsx                Уведомления (ToastProvider + useToast)
     Confirm.tsx              Диалог подтверждения
-  src/hooks.ts              useFilterParams (синхронизация с URL)
-  src/styles.css             CSS-дизайн из макета
 packages/shared/
-  src/schemas.ts            Zod-схемы (входные данные)
-  src/types.ts              TypeScript-интерфейсы (сущности, ImportBatch)
-  src/statuses.ts           Статусы и переходы
-  src/phone.ts              Нормализация телефонов
-db/schema.sql               Схема-источник истины
-db/migrations/              001_init.sql, 002_seed_admin.sql
-tools/migrate-access.mjs    Перенос из Access (SQL-дампы DBeaver)
-ecosystem.config.cjs        PM2 конфиг для продакшена
+  src/schemas.ts            Zod-схемы (CreateNaryad, UpdateNaryad, ChangeStatus и др.)
+  src/types.ts              TypeScript-интерфейсы (Naryad, Executor, User, ImportBatch и др.)
+  src/statuses.ts           Статусы, таблица переходов, canTransition()
+  src/phone.ts              normalizePhone() → +7XXXXXXXXXX
+db/schema.sql               Схема БД — источник истины (11 таблиц)
+db/migrations/
+  001_init.sql              Полная схема + seed видов работ
+  002_seed_admin.sql        Начальный пользователь admin
+tools/migrate-access.mjs    Скрипт переноса из Access (SQL-дампы из DBeaver)
+ecosystem.config.cjs        PM2 конфиг для production
+docker-compose.yml          MySQL 8.4 для разработки
 docs/reference/             Макет servis-desk-maket.html
 ```
 
 ## Команды
 ```bash
-npm install                    # установка зависимостей
-docker compose up -d           # запуск MySQL
-npm run migrate                # миграции
-npm run dev:server             # сервер (tsx watch, port 3000)
-npm run dev:web                # фронтенд (vite dev, port 5173, прокси на 3000)
-npm test                       # 66 тестов (vitest)
+npm install                    # установка всех зависимостей (workspaces)
+docker compose up -d           # запуск MySQL для разработки
+npm run migrate                # применить SQL-миграции
+npm run dev:server             # сервер на :3000 (tsx watch, --env-file=../../.env)
+                               # С DB_HOST в .env → MySQL; без → in-memory
+npm run dev:web                # фронтенд на :5173 (vite, прокси /api → :3000)
+npm test                       # 66 тестов (vitest run)
 npm run lint                   # ESLint
 npm run format                 # Prettier
-npm run build                  # сборка shared → web → server
-npm start                      # продакшен-запуск (node --env-file=.env)
+npm run build                  # сборка: shared → web → server
+npm start                      # продакшен: node --env-file=.env
 pm2 start ecosystem.config.cjs # продакшен через PM2
 ```
 
 ## Схема данных
-Источник истины: `db/schema.sql`. Изменения — через новые миграции в `db/migrations/`.
-Миграции: нумерованные `.sql` файлы, раннер в `apps/server/src/migrate.ts`, таблица `schema_migrations`.
+Источник истины: `db/schema.sql`. 11 таблиц:
+- `users` — пользователи панели (admin/manager)
+- `executors` — исполнители (привязка через Telegram)
+- `clients` — справочник клиентов
+- `work_types` — виды работ (24 записи, с coefficient)
+- `naryads` — наряды (основная таблица)
+- `naryad_work_items` — виды работ в наряде (M:N)
+- `naryad_events` — журнал всех изменений
+- `naryad_photos` — фото от исполнителей
+- `naryad_templates` — шаблоны нарядов
+- `import_batches` — пакеты импорта Excel/CSV
+- `notifications_outbox` — очередь сообщений в Telegram
+
+Изменения — через нумерованные `.sql` миграции в `db/migrations/`.
+Раннер: `apps/server/src/migrate.ts`, таблица `schema_migrations`.
 
 ## Статусы наряда
-`new` → `assigned` → `accepted` → `in_progress` → `done`
-Боковые: `on_hold` (из accepted/in_progress), `cancelled` (из любого не завершённого).
-`done` → `in_progress` только менеджер. Таблица переходов в `packages/shared/src/statuses.ts`.
+```
+new → assigned → accepted → in_progress → done
+         ↕                    ↕
+       new (откат)         on_hold (пауза)
+```
+- `new` → `assigned`, `accepted`, `cancelled`
+- `assigned` → `accepted`, `new` (откат), `cancelled`
+- `accepted` → `in_progress`, `on_hold`, `cancelled`
+- `in_progress` → `done`, `on_hold`, `cancelled`
+- `on_hold` → `accepted`, `in_progress`, `cancelled`
+- `done` → `in_progress` (только менеджер, возврат в работу)
+- `cancelled` — конечный статус, выхода нет
+
+Таблица переходов: `packages/shared/src/statuses.ts`.
 
 ## Бизнес-правила
 - Каждое изменение наряда = транзакция + запись в `naryad_events`.
-- Оптимистичная блокировка по `naryads.version`.
-- Взятие из пула: `UPDATE ... WHERE status='new' AND executor_id IS NULL`.
-- Телефоны нормализуются к `+7XXXXXXXXXX`. Логика в `packages/shared/src/phone.ts`.
-- Уведомление исполнителю — за N дней до `planned_date`, не при назначении.
-- Поле `description` может содержать секреты — не слать целиком в бот/логи.
-- Данные Access не коммитятся.
+- Оптимистичная блокировка: `naryads.version` инкрементируется при каждом обновлении. Если версия не совпадает — конфликт (409).
+- Взятие из пула: `grabFromPool()` — ставит `status='accepted'` + `executor_id` атомарно.
+- Создание с `executor_id` → автоматически `status='assigned'`.
+- Телефоны нормализуются к `+7XXXXXXXXXX` (`packages/shared/src/phone.ts`).
+- Уведомление исполнителю — за `NOTIFY_DAYS_BEFORE` дней до `planned_date`, а не при назначении.
+- Поле `description` (бывшее «Заметки» в Access) может содержать секреты (ключи лицензий, пароли). Не слать целиком в бот/логи, в журнале событий — только факт изменения.
+- Данные Access не коммитятся в git никогда.
+- Секреты только из переменных окружения. Никаких ключей, паролей и данных Access в репозитории, тестах и логах.
+
+## Авторизация
+- JWT: `signToken()` / `verifyToken()` в `apps/server/src/auth.ts`
+- Секрет: переменная `JWT_SECRET` (в разработке: `dev-secret-change-me`)
+- Cookie: httpOnly `sd_token`, время жизни 8 часов, `secure` в production
+- Rate limiting: 5 попыток / 15 мин на IP (module-level `Map` в `auth.ts`)
+- Middleware: `requireAuth` — preHandler для всех маршрутов кроме login и health
+- Фикстуры: **admin** / admin123, **manager** / admin123 (bcrypt hash в `fixtures.ts`)
+- Фронт: `AuthProvider` → `useAuth()` → `AuthGate` (показывает `Login` или `Layout`)
 
 ## API
-Режим репо: `REPO=memory` — in-memory (без MySQL), иначе по `DB_HOST`.
-Авторизация: JWT в httpOnly cookie `sd_token`. Все эндпоинты кроме login требуют `requireAuth`.
+Режим репозитория: `REPO=memory` — in-memory (без MySQL); `DB_HOST` задан — MySQL; по умолчанию — memory.
+Авторизация: JWT в httpOnly cookie `sd_token`. Все маршруты кроме login и health требуют `requireAuth`.
+
 ```
-POST   /api/auth/login        body: { login, password }  (rate limit: 5/15min)
+GET    /api/health               → { status, repo }
+
+POST   /api/auth/login           body: { login, password }  (rate limit: 5/15min per IP)
 POST   /api/auth/logout
-GET    /api/auth/me
+GET    /api/auth/me              → User (без password_hash)
 
-GET    /api/naryads           ?status=&executor_id=&search=&page=&per_page=&is_onsite=&date_from=&date_to=&overdue=
-GET    /api/naryads/:id
-POST   /api/naryads           body: CreateNaryad
-PUT    /api/naryads/:id       body: UpdateNaryad (version обязателен)
-POST   /api/naryads/:id/status  body: ChangeStatus
-POST   /api/naryads/:id/grab   body: { executor_id }
+GET    /api/naryads              ?status=&executor_id=&search=&page=&per_page=
+                                 &is_onsite=&date_from=&date_to=&overdue=
+GET    /api/naryads/:id          → NaryadDetail (с work_items, events, photos)
+POST   /api/naryads              body: CreateNaryad
+PUT    /api/naryads/:id          body: UpdateNaryad (version обязателен)
+POST   /api/naryads/:id/status   body: ChangeStatus { status, version, comment?, ... }
+POST   /api/naryads/:id/grab     body: { executor_id }
 
-GET    /api/executors
-POST   /api/executors
-PUT    /api/executors/:id
-POST   /api/executors/:id/invite
-POST   /api/executors/:id/status
+GET    /api/executors            → Executor[]
+POST   /api/executors            body: CreateExecutor
+PUT    /api/executors/:id        body: UpdateExecutor
+POST   /api/executors/:id/invite → { invite_url }
+POST   /api/executors/:id/status body: { status }
 
-GET    /api/work-types
+GET    /api/work-types           → WorkType[]
 POST   /api/work-types
 PUT    /api/work-types/:id
 
-GET    /api/templates
+GET    /api/templates            → NaryadTemplate[]
 POST   /api/templates
 PUT    /api/templates/:id
 DELETE /api/templates/:id
 
-POST   /api/import/parse       multipart (file) → { headers, preview, suggestedMapping }
-POST   /api/import/run         multipart (file + mapping JSON) → ImportBatch
-GET    /api/import/batches
-GET    /api/import/batches/:id
+POST   /api/import/parse         multipart (file) → { headers, preview, suggestedMapping }
+POST   /api/import/run           multipart (file + mapping JSON) → ImportBatch
+GET    /api/import/batches       → ImportBatch[]
+GET    /api/import/batches/:id   → ImportBatch
 ```
 
-## Переменные окружения
-См. `.env.example`. Секреты только из env, никогда в коде.
+## Telegram-бот
+- grammY, long polling, общий процесс с HTTP-сервером
+- Запускается только при наличии `BOT_TOKEN` в env
+- `/start <token>` — привязка через invite-ссылку (activate → status='pending')
+- `/start` — приветствие для зарегистрированных / незнакомых
+- `/my` — активные наряды исполнителя с inline-кнопками (принять, в работу, выполнен, пауза, подробнее)
+- `/all` — список всех нарядов исполнителя
+- `/help` — справка по командам
+- Callback queries: `status:{id}:{newStatus}` — смена статуса, `detail:{id}` — подробности
+- `NotificationService`: проверка раз в час, напоминание за `NOTIFY_DAYS_BEFORE` дней до `planned_date`
+- Уведомляет только по нарядам со статусом `assigned` / `accepted` и привязанным `executor.telegram_id`
+
+## Импорт Excel/CSV
+- `ImportService` в `apps/server/src/services/import.service.ts`
+- Форматы: `.xlsx` (ExcelJS), `.csv`/`.tsv` (csv-parse)
+- Автоподбор колонок: `KNOWN_FIELDS` — словарь русских и английских имён полей
+- Парсинг дат: `YYYY-MM-DD` и `DD.MM.YYYY` (с `/` и `.`)
+- Визард на фронте: загрузка → маппинг колонок → предпросмотр → импорт → отчёт
+- `ImportBatch`: `rows_total`, `rows_ok`, `rows_failed`, `errors[]` с номером строки
+
+## Тесты (66)
+```
+packages/shared/src/phone.test.ts       — 7  (нормализация телефонов)
+packages/shared/src/statuses.test.ts    — 7  (переходы статусов)
+apps/server/src/routes/naryads.test.ts  — 18 (CRUD, фильтры, статусы, версии, grab)
+apps/server/src/routes/executors.test.ts — 7 (CRUD, invite, disable)
+apps/server/src/routes/work-types.test.ts — 4 (CRUD)
+apps/server/src/routes/templates.test.ts — 4 (CRUD + DELETE)
+apps/server/src/routes/auth.test.ts     — 8  (login/logout/me, rate limit, токены)
+apps/server/src/routes/import.test.ts   — 5  (парсинг CSV, импорт, ошибки)
+apps/server/src/bot/bot.test.ts         — 6  (invite flow, статусы, grab)
+```
+Тесты используют Fastify `inject()` с in-memory репозиториями (`buildApp()` из `app.ts`).
+
+## Переменные окружения (.env.example)
+```
+DB_HOST=localhost              # MySQL хост
+DB_PORT=3306                   # MySQL порт
+DB_USER=servicedesk            # MySQL пользователь
+DB_PASSWORD=servicedesk        # MySQL пароль
+DB_NAME=servicedesk            # MySQL база данных
+JWT_SECRET=change-me-in-production  # Секрет JWT
+BOT_TOKEN=                     # Telegram Bot API токен (пусто = бот не запускается)
+PORT=3000                      # HTTP порт
+NODE_ENV=development           # production для продакшена
+NOTIFY_DAYS_BEFORE=3           # За сколько дней напоминать
+NOTIFY_HOUR_MSK=9              # Час отправки (MSK)
+UPLOADS_DIR=./uploads          # Директория загрузок
+```
 
 ## Запрещённые зависимости
-ORM, Redis, GraphQL, микросервисы, Docker для продакшена, husky/commitlint, semantic-release, UI-библиотеки.
+ORM (Prisma, TypeORM, Sequelize), Redis, GraphQL, микросервисы, Docker для продакшена, husky/commitlint, semantic-release, UI-библиотеки (MUI, Ant Design, Chakra).
 
 ## Терминология
 «Наряд», не «заявка». Интерфейс и сообщения на русском. Идентификаторы в коде на английском.
@@ -153,57 +251,63 @@ ORM, Redis, GraphQL, микросервисы, Docker для продакшен�
 --bg:#f4a26a; --mid:#fce9d8; --tx:#5f4a35; --st:#8a4a1c;
 --ac:#e8741a; --er:#c0271b; --gd:#e0c3a6
 ```
-Шрифт ≥13px (таблицы ≥12px), системный, без Google Fonts.
+Шрифт ≥13px (таблицы ≥12px), системный стек, без Google Fonts.
 
-## Тесты (66)
-- `packages/shared/src/phone.test.ts` — 7 тестов нормализации телефонов
-- `packages/shared/src/statuses.test.ts` — 7 тестов переходов статусов
-- `apps/server/src/routes/naryads.test.ts` — 18 тестов CRUD, фильтры, статусы, версии, grab
-- `apps/server/src/routes/executors.test.ts` — 7 тестов CRUD, invite, disable
-- `apps/server/src/routes/work-types.test.ts` — 4 теста CRUD
-- `apps/server/src/routes/templates.test.ts` — 4 теста CRUD + DELETE
-- `apps/server/src/routes/auth.test.ts` — 8 тестов login/logout/me, невалидные токены
-- `apps/server/src/routes/import.test.ts` — 5 тестов парсинг CSV, импорт, ошибки
-- `apps/server/src/bot/bot.test.ts` — 6 тестов invite flow, статусы, grab
+## Миграция из Access
+Данные перенесены из MS Access через DBeaver → SQL дампы → `tools/migrate-access.mjs`.
 
-Тесты используют Fastify `inject()` с in-memory репозиториями (buildApp из app.ts).
+### Процесс
+1. Экспорт таблиц из Access через DBeaver (SELECT * с первичными ключами) в SQL INSERT
+2. Файлы экспорта → `exported-db-from-dbeaver/` (в `.gitignore`, содержит персональные данные)
+3. `node tools/migrate-access.mjs` — парсит дампы, маскирует секреты из «Заметки», генерирует в `out/`:
+   - `01_executors.sql` — 12 исполнителей (5 реальных, 4 виртуальных, 3 неизвестных)
+   - `02_naryads.sql` — 2094 наряда с привязкой executor через legacy_id
+   - `03_work_items.sql` — 2421 связь наряд→вид работы
+   - `04_work_types_legacy.sql` — привязка legacy_id к существующим work_types
+   - `review.csv` — наряды с замаскированными секретами для проверки
+4. Импорт SQL в MySQL:
+   ```bash
+   docker exec -i service-desk-mysql-1 mysql -u servicedesk -pservicedesk --default-character-set=utf8mb4 servicedesk < out/04_work_types_legacy.sql
+   docker exec -i service-desk-mysql-1 mysql -u servicedesk -pservicedesk --default-character-set=utf8mb4 servicedesk < out/01_executors.sql
+   docker exec -i service-desk-mysql-1 mysql -u servicedesk -pservicedesk --default-character-set=utf8mb4 servicedesk < out/02_naryads.sql
+   docker exec -i service-desk-mysql-1 mysql -u servicedesk -pservicedesk --default-character-set=utf8mb4 servicedesk < out/03_work_items.sql
+   ```
 
-## Авторизация
-- JWT: `signToken`/`verifyToken` в `auth.ts`, секрет из `JWT_SECRET` env
-- Cookie: httpOnly `sd_token`, 8ч, secure в production
-- Rate limiting: 5 попыток / 15 мин на IP (in-memory Map)
-- Фикстуры: admin/admin123, manager/admin123 (bcrypt hash в fixtures.ts)
-- Фронт: AuthProvider → useAuth() → AuthGate (Login или Layout)
+### Важно
+- SQL файлы должны начинаться с `SET NAMES utf8mb4;` для правильной кодировки
+- `--default-character-set=utf8mb4` обязателен при docker exec mysql
+- Без этого — двойная кодировка UTF-8 (кракозябры в русском тексте)
+- `exported-db-from-dbeaver/` и `out/` в `.gitignore` — содержат персональные данные
 
-## Telegram-бот
-- grammY, long polling, тот же процесс что сервер
-- `/start <token>` — привязка через invite token (activate → status='pending')
-- `/my` — активные наряды исполнителя с inline-кнопками смены статуса
-- `/all` — список всех нарядов
-- Inline-кнопки: принять, в работе, выполнен, пауза, подробнее
-- NotificationService: проверка каждый час, напоминание за NOTIFY_DAYS_BEFORE дней
+### Статистика
+- 2094 наряда (1779 завершённых, 315 открытых, 149 просроченных)
+- 12 исполнителей с legacy_id (5 реальных людей + виртуальные: Плановое ТО, Партнеры, Срочная, Свободная)
+- 29 нарядов с замаскированными секретами в «Заметках»
+- 520 нарядов без телефона (phone=NULL)
 
-## Импорт Excel/CSV
-- ImportService: парсинг .xlsx (exceljs) и .csv (csv-parse), автоподбор колонок
-- Визард: загрузка → маппинг → предпросмотр → импорт → отчёт об ошибках
-- ImportBatch: rows_total, rows_ok, rows_failed, errors[] с номером строки
+## Деплой (Masterhost)
+1. `npm run build` — собирает shared → web (dist) → server (dist)
+2. В production сервер раздаёт `apps/web/dist` через `@fastify/static` + SPA fallback (не-API 404 → `index.html`)
+3. PM2: `ecosystem.config.cjs`, `node_args: '--env-file=.env'`, `max_memory_restart: '256M'`
+
+## Технические заметки
+- `app.ts`: Fastify declaration merging для типизации `appContext` (вместо `as any`)
+- `import.service.ts`: `buffer as unknown as ArrayBuffer` для совместимости ExcelJS с Node 22
+- MySQL-драйвер (`mysql2`) возвращает DATE как ISO datetime строки (`2024-01-10T00:00:00.000Z`), фронт обрезает до даты в `formatDate()`
+- Dev-сервер: `tsx watch --env-file=../../.env` в `apps/server/package.json` — загружает `.env` из корня
 
 ## Открытые вопросы
 - Смысл `work_types.coefficient` и `naryads.in_settlement` — храним, показываем, расчётов не делаем.
-- Исполнитель с `legacy_id = 23` — заглушка или реальный человек? Пока как обычный, без telegram_id.
-
-## Деплой (Masterhost)
-- `npm run build` → shared, web (dist), server (dist)
-- В production сервер раздаёт `apps/web/dist` через `@fastify/static` + SPA fallback
-- PM2: `ecosystem.config.cjs`, `--env-file=.env`
-- Миграции: `tools/migrate-access.mjs` для переноса из Access (SQL-дампы DBeaver)
+- Виртуальные исполнители (Плановое ТО, Партнеры, Срочная, Свободная) — legacy из Access, пока disabled.
+- Исполнители №12, №17, №21 — имена неизвестны (нужно уточнить).
 
 ## Фазы
 - [x] Фаза 0: структура, конфиги, миграции
 - [x] Фаза 1: shared-контракт, in-memory бэкенд, REST API
 - [x] Фаза 2: панель менеджера (все страницы SPA)
-- [x] Фаза 3: MySQL-репозитории, JWT-авторизация
+- [x] Фаза 3: MySQL-репозитории, JWT-авторизация, журнал
 - [x] Фаза 4: Telegram-бот, очередь уведомлений
 - [x] Фаза 5: импорт Excel/CSV
 - [x] Фаза 6: перенос архива Access (скрипт готов)
-- [x] Фаза 7: деплой-конфиг (pm2, статика)
+- [x] Фаза 7: деплой-конфиг (PM2, статика, production build)
+- [x] Фаза 8: миграция данных из Access в MySQL (2094 наряда, 12 исполнителей)

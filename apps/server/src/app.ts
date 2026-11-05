@@ -21,6 +21,12 @@ export interface AppContext {
   naryadRepo: INaryadRepo;
 }
 
+declare module 'fastify' {
+  interface FastifyInstance {
+    appContext: AppContext;
+  }
+}
+
 export async function buildApp(opts?: { repo?: 'memory' | 'mysql' }) {
   const repoMode = opts?.repo ?? (process.env.REPO === 'memory' ? 'memory' : process.env.DB_HOST ? 'mysql' : 'memory');
   const app = Fastify({ logger: false });
@@ -34,7 +40,7 @@ export async function buildApp(opts?: { repo?: 'memory' | 'mysql' }) {
       return reply.status(400).send({ error: messages });
     }
     if ((error as any).statusCode === 401) {
-      return reply.status(401).send({ error: error.message || 'Не авторизован' });
+      return reply.status(401).send({ error: (error as Error).message || 'Не авторизован' });
     }
     console.error(error);
     reply.status(500).send({ error: 'Внутренняя ошибка сервера' });
@@ -80,7 +86,7 @@ export async function buildApp(opts?: { repo?: 'memory' | 'mysql' }) {
 
   app.get('/api/health', async () => ({ status: 'ok', repo: repoMode }));
 
-  (app as any).appContext = { userRepo, executorRepo, naryadRepo } satisfies AppContext;
+  app.appContext = { userRepo, executorRepo, naryadRepo };
 
-  return app as typeof app & { appContext: AppContext };
+  return app;
 }

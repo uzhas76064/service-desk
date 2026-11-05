@@ -147,7 +147,10 @@ th {
   padding: 5px 8px;
   text-align: left;
   white-space: nowrap;
+  user-select: none;
 }
+th[style*="cursor"] { transition: background 0.15s; }
+th[style*="cursor"]:hover { background: #e8c49a; }
 td {
   border-bottom: 1px solid #f0e2d3;
   padding: 5px 8px;

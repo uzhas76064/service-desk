@@ -120,6 +120,7 @@ export class ImportService {
           kkt_serial: mapped.kkt_serial || null,
           priority: mapped.priority === 'urgent' || mapped.priority === 'срочный' ? 'urgent' : 'normal',
           is_onsite: mapped.is_onsite === '1' || mapped.is_onsite === 'да' || mapped.is_onsite === 'true',
+          in_settlement: true,
           work_items: [],
         };
 
@@ -160,7 +161,7 @@ export class ImportService {
 
     const wb = new ExcelJS.Workbook();
     if (ext === 'xlsx' || ext === 'xls') {
-      await wb.xlsx.load(buffer);
+      await wb.xlsx.load(buffer as unknown as ArrayBuffer);
     } else {
       throw new Error(`Неподдерживаемый формат: ${ext}`);
     }

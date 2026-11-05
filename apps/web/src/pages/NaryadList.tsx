@@ -5,12 +5,15 @@ import { api } from '../api.js';
 import { useFilterParams } from '../hooks.js';
 import { useToast } from '../components/Toast.js';
 import { StatusBadge, PriorityBadge, STATUS_LABELS } from '../components/StatusBadge.js';
+import { formatDate } from '../utils.js';
+
+type SortBy = 'id' | 'planned_date' | 'status' | 'org_name' | 'created_at';
 
 export function NaryadList() {
   const nav = useNavigate();
   const toast = useToast();
   const qc = useQueryClient();
-  const fp = useFilterParams({ per_page: '50', page: '1' });
+  const fp = useFilterParams({ per_page: '50', page: '1', sort_by: 'planned_date', sort_dir: 'asc' });
 
   const params = fp.toRecord();
   const { data, isLoading, error } = useQuery({
@@ -42,23 +45,43 @@ export function NaryadList() {
 
   const executorMap = new Map((executors || []).map((e: any) => [e.id, e.full_name]));
 
+  const sortBy = fp.get('sort_by') as SortBy || 'planned_date';
+  const sortDir = fp.get('sort_dir') || 'asc';
+  function toggleSort(col: SortBy) {
+    if (sortBy === col) {
+      fp.set({ sort_dir: sortDir === 'asc' ? 'desc' : 'asc', page: '1' });
+    } else {
+      fp.set({ sort_by: col, sort_dir: 'asc', page: '1' });
+    }
+  }
+  function sortIcon(col: SortBy) {
+    if (sortBy !== col) return ' ↕';
+    return sortDir === 'asc' ? ' ↑' : ' ↓';
+  }
+
   const today = new Date().toISOString().slice(0, 10);
   const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
 
   function groupLabel(date: string | null): string {
     if (!date) return 'Без даты';
-    if (date === today) return 'Сегодня';
-    if (date === tomorrow) return 'Завтра';
-    if (date < today) return 'Просрочено';
+    const d = date.includes('T') ? date.split('T')[0] : date;
+    if (d === today) return 'Сегодня';
+    if (d === tomorrow) return 'Завтра';
+    if (d < today) return 'Просрочено';
     return 'Позже';
   }
 
   const rows = data?.data || [];
+  const useGroups = sortBy === 'planned_date';
   const groups = new Map<string, any[]>();
-  for (const r of rows) {
-    const label = groupLabel(r.planned_date);
-    if (!groups.has(label)) groups.set(label, []);
-    groups.get(label)!.push(r);
+  if (useGroups) {
+    for (const r of rows) {
+      const label = groupLabel(r.planned_date);
+      if (!groups.has(label)) groups.set(label, []);
+      groups.get(label)!.push(r);
+    }
+  } else {
+    groups.set('__all__', rows);
   }
 
   return (
@@ -112,12 +135,12 @@ export function NaryadList() {
           <table>
             <thead>
               <tr>
-                <th style={{ width: '5%' }}>№</th>
-                <th style={{ width: '22%' }}>Организация / Описание</th>
+                <th style={{ width: '5%', cursor: 'pointer' }} onClick={() => toggleSort('id')}>№{sortIcon('id')}</th>
+                <th style={{ width: '22%', cursor: 'pointer' }} onClick={() => toggleSort('org_name')}>Организация / Описание{sortIcon('org_name')}</th>
                 <th style={{ width: '14%' }}>Адрес</th>
-                <th style={{ width: '10%' }}>Дата</th>
+                <th style={{ width: '10%', cursor: 'pointer' }} onClick={() => toggleSort('planned_date')}>Дата{sortIcon('planned_date')}</th>
                 <th style={{ width: '10%' }}>Время</th>
-                <th style={{ width: '10%' }}>Статус</th>
+                <th style={{ width: '10%', cursor: 'pointer' }} onClick={() => toggleSort('status')}>Статус{sortIcon('status')}</th>
                 <th style={{ width: '14%' }}>Исполнитель</th>
                 <th style={{ width: '10%' }}>Виды работ</th>
                 <th style={{ width: '5%' }}></th>
@@ -169,15 +192,17 @@ function GroupRows({ label, items, executorMap, executors, onRowClick, onAssign 
 }) {
   return (
     <>
-      <tr>
-        <td colSpan={9} style={{
-          background: 'linear-gradient(#f9e0c8, #f2c9a5)',
-          fontWeight: 'bold', fontStyle: 'italic', fontSize: 12, color: '#7a3f14',
-          padding: '4px 8px', borderBottom: '1px solid #c08b56',
-        }}>
-          {label} ({items.length})
-        </td>
-      </tr>
+      {label !== '__all__' && (
+        <tr>
+          <td colSpan={9} style={{
+            background: 'linear-gradient(#f9e0c8, #f2c9a5)',
+            fontWeight: 'bold', fontStyle: 'italic', fontSize: 12, color: '#7a3f14',
+            padding: '4px 8px', borderBottom: '1px solid #c08b56',
+          }}>
+            {label} ({items.length})
+          </td>
+        </tr>
+      )}
       {items.map((r) => (
         <tr key={r.id} onClick={() => onRowClick(r.id)}>
           <td><strong>{r.id}</strong></td>
@@ -190,7 +215,7 @@ function GroupRows({ label, items, executorMap, executors, onRowClick, onAssign 
             )}
           </td>
           <td style={{ fontSize: 12 }}>{r.address || '—'}</td>
-          <td>{r.planned_date || '—'}</td>
+          <td>{formatDate(r.planned_date)}</td>
           <td>{r.planned_time?.slice(0, 5) || '—'}</td>
           <td>
             <StatusBadge status={r.status} />

@@ -7,6 +7,7 @@ import { StatusBadge, PriorityBadge } from '../components/StatusBadge.js';
 import { Modal } from '../components/Modal.js';
 import { Confirm } from '../components/Confirm.js';
 import { STATUS_TRANSITIONS } from '@service-desk/shared';
+import { formatDate } from '../utils.js';
 import type { NaryadStatus } from '@service-desk/shared';
 
 const STATUS_ACTION_LABELS: Record<string, string> = {
@@ -93,7 +94,7 @@ export function NaryadDetail() {
                 {n.phone ? <a href={`tel:${n.phone}`}>{n.phone}</a> : '—'}
                 {n.phone_extra && <span style={{ marginLeft: 8, fontSize: 12 }}>{n.phone_extra}</span>}
               </div>
-              <div className="kv-label">Дата</div><div className="kv-value">{n.planned_date || '—'}</div>
+              <div className="kv-label">Дата</div><div className="kv-value">{formatDate(n.planned_date)}</div>
               <div className="kv-label">Время</div><div className="kv-value">{n.planned_time?.slice(0, 5) || '—'}</div>
               <div className="kv-label">Выезд</div><div className="kv-value">{n.is_onsite ? 'Да' : 'Нет (удалённо)'}</div>
               <div className="kv-label">В расчёт</div><div className="kv-value">{n.in_settlement ? 'Да' : 'Нет'}</div>

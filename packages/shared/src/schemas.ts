@@ -49,6 +49,9 @@ export const changeStatusSchema = z.object({
   hold_reason: z.string().nullish(),
 });
 
+const sortBySchema = z.enum(['id', 'planned_date', 'status', 'org_name', 'created_at']).default('planned_date');
+const sortDirSchema = z.enum(['asc', 'desc']).default('asc');
+
 export const listNaryadsSchema = z.object({
   status: naryadStatusSchema.optional(),
   executor_id: z.coerce.number().int().positive().optional(),
@@ -57,6 +60,8 @@ export const listNaryadsSchema = z.object({
   date_to: z.string().optional(),
   overdue: z.coerce.boolean().optional(),
   search: z.string().optional(),
+  sort_by: sortBySchema,
+  sort_dir: sortDirSchema,
   page: z.coerce.number().int().min(1).default(1),
   per_page: z.coerce.number().int().min(1).max(200).default(50),
 });

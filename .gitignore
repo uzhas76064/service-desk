@@ -2,6 +2,7 @@ node_modules/
 dist/
 .env
 out/
+exported-db-from-dbeaver/
 data/
 uploads/
 *.log

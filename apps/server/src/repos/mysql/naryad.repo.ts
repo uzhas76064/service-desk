@@ -34,10 +34,19 @@ export class MysqlNaryadRepo implements INaryadRepo {
     );
     const total = Number(cnt);
 
+    const allowedSort: Record<string, string> = {
+      id: 'n.id', planned_date: 'n.planned_date', status: 'n.status',
+      org_name: 'n.org_name', created_at: 'n.created_at',
+    };
+    const sortCol = allowedSort[filter.sort_by] || 'n.planned_date';
+    const sortDir = filter.sort_dir === 'desc' ? 'DESC' : 'ASC';
+    const nullsLast = filter.sort_by === 'planned_date'
+      ? `CASE WHEN ${sortCol} IS NULL THEN 1 ELSE 0 END, ` : '';
+
     const offset = (filter.page - 1) * filter.per_page;
     const [rows] = await this.pool.query<RowDataPacket[]>(
       `SELECT n.* FROM naryads n WHERE ${whereClause}
-       ORDER BY CASE WHEN n.planned_date IS NULL THEN 1 ELSE 0 END, n.planned_date, n.id DESC
+       ORDER BY ${nullsLast}${sortCol} ${sortDir}, n.id DESC
        LIMIT ? OFFSET ?`,
       [...params, filter.per_page, offset],
     );

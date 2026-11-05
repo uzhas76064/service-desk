@@ -38,10 +38,15 @@ export class MemoryNaryadRepo implements INaryadRepo {
       );
     }
 
+    const dir = filter.sort_dir === 'desc' ? -1 : 1;
+    const key = filter.sort_by as keyof Naryad;
     rows.sort((a, b) => {
-      if (a.planned_date && b.planned_date) return a.planned_date.localeCompare(b.planned_date);
-      if (a.planned_date) return -1;
-      if (b.planned_date) return 1;
+      const av = a[key], bv = b[key];
+      if (av == null && bv == null) return b.id - a.id;
+      if (av == null) return 1;
+      if (bv == null) return -1;
+      if (av < bv) return -1 * dir;
+      if (av > bv) return 1 * dir;
       return b.id - a.id;
     });
 
