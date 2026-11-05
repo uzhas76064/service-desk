@@ -210,19 +210,52 @@ GET    /api/import/batches/:id   → ImportBatch
 - Визард на фронте: загрузка → маппинг колонок → предпросмотр → импорт → отчёт
 - `ImportBatch`: `rows_total`, `rows_ok`, `rows_failed`, `errors[]` с номером строки
 
-## Тесты (66)
+## Тесты (123)
+Vitest, `globals: true`. Серверные — node, фронтенд — jsdom. Setup: `apps/web/src/test-setup.ts`.
+
+### Модульные тесты
 ```
 packages/shared/src/phone.test.ts       — 7  (нормализация телефонов)
 packages/shared/src/statuses.test.ts    — 7  (переходы статусов)
-apps/server/src/routes/naryads.test.ts  — 18 (CRUD, фильтры, статусы, версии, grab)
-apps/server/src/routes/executors.test.ts — 7 (CRUD, invite, disable)
-apps/server/src/routes/work-types.test.ts — 4 (CRUD)
-apps/server/src/routes/templates.test.ts — 4 (CRUD + DELETE)
-apps/server/src/routes/auth.test.ts     — 8  (login/logout/me, rate limit, токены)
-apps/server/src/routes/import.test.ts   — 5  (парсинг CSV, импорт, ошибки)
-apps/server/src/bot/bot.test.ts         — 6  (invite flow, статусы, grab)
+apps/web/src/utils.test.ts              — 8  (formatDate: ISO, datetime, null, edge cases)
+apps/server/src/services/naryad.service.test.ts  — 5  (жизненный цикл, on_hold, cancelled)
+apps/server/src/services/import.service.test.ts  — 2  (парсинг CSV, импорт с подсчётом)
 ```
-Тесты используют Fastify `inject()` с in-memory репозиториями (`buildApp()` из `app.ts`).
+
+### Маршрутные тесты (Fastify inject)
+```
+apps/server/src/routes/naryads.test.ts   — 19 (CRUD, фильтры, статусы, версии, grab, 401)
+apps/server/src/routes/executors.test.ts — 7  (CRUD, invite, disable)
+apps/server/src/routes/work-types.test.ts — 4 (CRUD)
+apps/server/src/routes/templates.test.ts — 4  (CRUD + DELETE)
+apps/server/src/routes/auth.test.ts      — 8  (login/logout/me, rate limit, токены)
+apps/server/src/routes/import.test.ts    — 5  (парсинг CSV, импорт, ошибки)
+apps/server/src/bot/bot.test.ts          — 6  (invite flow, статусы, grab)
+```
+
+### Тесты компонентов (React + Testing Library)
+```
+apps/web/src/components/StatusBadge.test.tsx — 5  (метки, CSS-классы, fallback)
+apps/web/src/components/Modal.test.tsx       — 6  (рендер, footer, закрытие overlay/кнопка)
+apps/web/src/components/Confirm.test.tsx     — 7  (кнопки, danger/primary, callback)
+apps/web/src/components/Toast.test.tsx       — 4  (показ, тип, авто-удаление по таймеру)
+```
+
+### Снапшот-тесты
+```
+apps/web/src/components/snapshot.test.tsx — 13 (StatusBadge ×7, PriorityBadge ×2, Modal ×2, Confirm ×2)
+```
+
+### Сквозные тесты (E2E через Fastify inject)
+```
+apps/server/src/e2e/full-flow.test.ts — 6  (полный цикл наряда, исполнители, виды работ, шаблоны, auth flow)
+```
+
+### Инфраструктура
+- `vitest.config.ts`: `environmentMatchGlobs` — jsdom для `apps/web/**`, node для остального
+- `apps/web/src/test-setup.ts`: `@testing-library/jest-dom/vitest` матчеры
+- `apps/server/src/test-utils.ts`: `loginAsAdmin()`, `extractCookie()` — хелперы авторизации
+- Серверные тесты используют Fastify `inject()` с in-memory репозиториями (`buildApp()` из `app.ts`)
 
 ## Переменные окружения (.env.example)
 ```

@@ -1,0 +1,27 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`Snapshot — Confirm > danger confirm 1`] = `"<div class="modal-overlay"><div class="modal"><div class="modal-header"><h3>Опасно!</h3><button>✕</button></div><div class="modal-body"><div class="confirm-text">Необратимое действие</div></div><div class="modal-footer"><button class="btn">Отмена</button><button class="btn btn-danger">Да, удалить</button></div></div></div>"`;
+
+exports[`Snapshot — Confirm > default confirm 1`] = `"<div class="modal-overlay"><div class="modal"><div class="modal-header"><h3>Удалить?</h3><button>✕</button></div><div class="modal-body"><div class="confirm-text">Подтвердите</div></div><div class="modal-footer"><button class="btn">Отмена</button><button class="btn btn-primary">Подтвердить</button></div></div></div>"`;
+
+exports[`Snapshot — Modal > basic modal 1`] = `"<div class="modal-overlay"><div class="modal"><div class="modal-header"><h3>Заголовок</h3><button>✕</button></div><div class="modal-body"><p>Содержимое</p></div></div></div>"`;
+
+exports[`Snapshot — Modal > modal with footer 1`] = `"<div class="modal-overlay"><div class="modal"><div class="modal-header"><h3>С футером</h3><button>✕</button></div><div class="modal-body"><p>Body</p></div><div class="modal-footer"><button>Сохранить</button></div></div></div>"`;
+
+exports[`Snapshot — PriorityBadge > normal (empty) 1`] = `""`;
+
+exports[`Snapshot — PriorityBadge > urgent 1`] = `"<span class="badge badge-urgent">Срочный</span>"`;
+
+exports[`Snapshot — StatusBadge > status=accepted 1`] = `"<span class="badge badge-accepted">Принят</span>"`;
+
+exports[`Snapshot — StatusBadge > status=assigned 1`] = `"<span class="badge badge-assigned">Назначен</span>"`;
+
+exports[`Snapshot — StatusBadge > status=cancelled 1`] = `"<span class="badge badge-cancelled">Отменён</span>"`;
+
+exports[`Snapshot — StatusBadge > status=done 1`] = `"<span class="badge badge-done">Выполнен</span>"`;
+
+exports[`Snapshot — StatusBadge > status=in_progress 1`] = `"<span class="badge badge-in_progress">В работе</span>"`;
+
+exports[`Snapshot — StatusBadge > status=new 1`] = `"<span class="badge badge-new">Новый</span>"`;
+
+exports[`Snapshot — StatusBadge > status=on_hold 1`] = `"<span class="badge badge-on_hold">Отложен</span>"`;
