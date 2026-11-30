@@ -1,39 +1,42 @@
-import { useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router';
-import { useQuery, useMutation } from '@tanstack/react-query';
-import {
-  emptyDraft,
-  statusLabels,
-  type PortalSummary,
-  type PortalStatus,
-} from '@service-desk/shared';
-import { date, call, endpoint, loadList, requests } from './api.js';
+import { useState } from 'react';
+import { Link } from 'react-router';
+import { useQuery } from '@tanstack/react-query';
+import { statusLabels, type PortalSummary, type PortalStatus } from '@service-desk/shared';
+import { date, call, endpoint, loadList } from './api.js';
 export const closed = (s: PortalStatus) => s === 'done' || s === 'cancelled';
 export function Badge({ status }: { status: PortalStatus }) {
-  return <span className={'p-status ' + status}>{statusLabels[status]}</span>;
+  const style = {
+    draft: 'b-cancel',
+    pending: 'b-new',
+    registered: 'b-new',
+    working: 'b-progress',
+    question: 'b-err',
+    done: 'b-done',
+    cancelled: 'b-cancel',
+  }[status];
+  return <span className={'b ' + style}>{statusLabels[status]}</span>;
 }
 export function RequestRows({ items }: { items: PortalSummary[] }) {
   return (
-    <div className="request-rows">
+    <div className="cards">
       {items.map((r) => (
-        <Link className="request-row" to={'/requests/' + r.id} key={r.id}>
-          <div>
-            <small>
-              {r.number ?? (r.status === 'draft' ? 'Черновик' : 'Ожидает номера')} ·{' '}
-              {date(r.created)}
-            </small>
-            <strong>{r.type || 'Тип работ не выбран'}</strong>
-            <span>{r.problem || 'Описание не заполнено'}</span>
-            <small>
-              Обновлена {date(r.updated)}
-              {r.priority === 'urgent' ? ' · Аварийная' : ''}
-              {r.deadline && !closed(r.status) && new Date(r.deadline) < new Date()
-                ? ' · Срок прошёл'
-                : ''}
-              {r.unread ? ' · Есть обновления' : ''}
-            </small>
+        <Link className="rc request-row" key={r.id} to={'/requests/' + r.id}>
+          <div className="t">
+            <b>{r.number ?? (r.status === 'draft' ? 'Черновик' : 'Ожидает номера')}</b>
+            <Badge status={r.status} />
+            {r.priority === 'urgent' && <span className="b b-err">Аварийная</span>}
+            {r.deadline && !closed(r.status) && new Date(r.deadline) < new Date() && (
+              <span className="b b-err">Просрочена</span>
+            )}
+            {r.unread && <span className="b b-accepted">Новое сообщение</span>}
+            <span className="s">{r.problem || 'Описание не заполнено'}</span>
           </div>
-          <Badge status={r.status} />
+          <div className="m">
+            <span>{r.type || 'Тип работ не выбран'}</span>
+            <span>{r.equipment || '—'}</span>
+            <span>{date(r.created)}</span>
+            <span>{r.engineer || 'инженер не назначен'}</span>
+          </div>
         </Link>
       ))}
     </div>
@@ -42,39 +45,22 @@ export function RequestRows({ items }: { items: PortalSummary[] }) {
 export function Overview({ home = false }: { home?: boolean }) {
   const list = useQuery({ queryKey: ['requests'], queryFn: loadList, refetchInterval: 10000 });
   const [search, setSearch] = useState(''),
+    [tab, setTab] = useState('active'),
     [filter, setFilter] = useState('all'),
-    [order, setOrder] = useState('updated');
-  const nav = useNavigate(),
-    callbackKey = useRef<string | null>(null);
-  const callback = useMutation({
-    mutationFn: () =>
-      call<{ id: string }>(requests, 'POST', {
-        id: (callbackKey.current ??= crypto.randomUUID()),
-        draft: emptyDraft,
-        callback: true,
-      }),
-    onSuccess: (r) => {
-      callbackKey.current = null;
-      nav('/requests/' + r.id);
-    },
-  });
-  if (list.isPending) return <p>Загружаем заявки…</p>;
+    [order, setOrder] = useState('new');
+  if (list.isPending) return <div className="ph">Загружаем заявки…</div>;
   if (list.error) return <p role="alert">{list.error.message}</p>;
   const items = list.data,
     active = items.filter((r) => !closed(r.status) && r.status !== 'draft');
-  const section = (title: string, rows: PortalSummary[], empty: string) => (
-    <section className="paper">
-      <h2>{title}</h2>
-      {rows.length ? <RequestRows items={rows.slice(0, 4)} /> : <p>{empty}</p>}
-    </section>
-  );
   const filtered = items
     .filter(
       (r) =>
-        (filter === 'all' ||
-          filter === r.status ||
-          (filter === 'active' && active.includes(r)) ||
-          (filter === 'closed' && closed(r.status))) &&
+        (tab === 'all' ||
+          (tab === 'active' && active.includes(r)) ||
+          (tab === 'done' && closed(r.status)) ||
+          (tab === 'draft' && r.status === 'draft') ||
+          (tab === 'question' && r.status === 'question')) &&
+        (filter === 'all' || r.status === filter) &&
         [r.number, r.type, r.problem]
           .join(' ')
           .toLocaleLowerCase()
@@ -83,92 +69,89 @@ export function Overview({ home = false }: { home?: boolean }) {
     .sort((a, b) =>
       order === 'old'
         ? a.created.localeCompare(b.created)
-        : order === 'new'
-          ? b.created.localeCompare(a.created)
-          : b.updated.localeCompare(a.updated),
+        : order === 'updated'
+          ? b.updated.localeCompare(a.updated)
+          : b.created.localeCompare(a.created),
     );
   return (
     <>
-      <header className="p-heading">
-        <h1>{home ? 'Личный кабинет' : 'Мои заявки'}</h1>
-        <Link className="primary" to="/new">
-          Создать заявку
+      <div className="kpi">
+        <div>
+          <b>{active.length}</b>
+          <span>Активных</span>
+        </div>
+        <div>
+          <b>{active.filter((r) => r.priority === 'urgent').length}</b>
+          <span>Аварийных</span>
+        </div>
+        <div>
+          <b>{items.filter((r) => r.status === 'done').length}</b>
+          <span>Выполнено</span>
+        </div>
+        <div>
+          <b>{active.filter((r) => r.deadline && new Date(r.deadline) < new Date()).length}</b>
+          <span>Просрочено</span>
+        </div>
+      </div>
+      <div className="row request-tabs">
+        {[
+          ['active', 'Активные'],
+          ['done', 'Завершённые'],
+          ['all', 'Все'],
+          ...(items.some((r) => r.status === 'draft') ? [['draft', 'Черновики']] : []),
+          ...(items.some((r) => r.status === 'question') ? [['question', 'Требуют ответа']] : []),
+        ].map(([value, label]) => (
+          <button
+            key={value}
+            className={'btn btn-sm ' + (tab === value ? 'btn-p' : '')}
+            onClick={() => {
+              setTab(value);
+              setSearch('');
+            }}
+          >
+            {label}
+          </button>
+        ))}
+        <Link className="btn btn-sm btn-p new-request" to="/new">
+          + Заявка
         </Link>
-      </header>
-      {home ? (
-        <>
-          {items.some((r) => r.status === 'question') &&
-            section(
-              'Требуется ваш ответ',
-              items.filter((r) => r.status === 'question'),
-              '',
-            )}
-          {section('Активные заявки', active, 'Сейчас нет заявок в работе.')}
-          {section(
-            'Черновики',
-            items.filter((r) => r.status === 'draft'),
-            'Сохранённые черновики появятся здесь.',
-          )}
-          {section(
-            'Последние заявки',
-            items.filter((r) => r.status !== 'draft'),
-            'Вы ещё не отправляли заявок.',
-          )}
-          <Notifications compact />
-          <section className="p-support">
-            <h2>Связаться с сервисной службой</h2>
-            <button disabled={callback.isPending} onClick={() => callback.mutate()}>
-              Заказать обратный звонок
-            </button>
-            {callback.error && <p role="alert">{callback.error.message}</p>}
-          </section>
-        </>
-      ) : (
-        <>
-          <div className="p-filters">
-            <label>
-              Поиск
-              <input
-                placeholder="Номер, тип или описание"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-              />
-            </label>
-            <label>
-              Статус
-              <select value={filter} onChange={(e) => setFilter(e.target.value)}>
-                <option value="all">Все заявки</option>
-                <option value="active">Активные</option>
-                <option value="closed">Завершённые</option>
-                {Object.entries(statusLabels).map(([v, s]) => (
-                  <option key={v} value={v}>
-                    {s}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Сортировка
-              <select value={order} onChange={(e) => setOrder(e.target.value)}>
-                <option value="updated">По обновлению</option>
-                <option value="new">Сначала новые</option>
-                <option value="old">Сначала старые</option>
-              </select>
-            </label>
-          </div>
-          <section className="paper">
-            {filtered.length ? (
-              <RequestRows items={filtered} />
-            ) : (
-              <p>Заявок по этим условиям нет.</p>
-            )}
-          </section>
-        </>
+      </div>
+      <div className="fl">
+        <input
+          aria-label="Поиск заявок"
+          placeholder="Поиск: номер, тип, описание…"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+      </div>
+      {!home && (
+        <div className="list-options">
+          <label>
+            Статус
+            <select value={filter} onChange={(e) => setFilter(e.target.value)}>
+              <option value="all">Все статусы</option>
+              {Object.entries(statusLabels).map(([v, s]) => (
+                <option key={v} value={v}>
+                  {s}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Сортировка
+            <select value={order} onChange={(e) => setOrder(e.target.value)}>
+              <option value="new">Сначала новые</option>
+              <option value="old">Сначала старые</option>
+              <option value="updated">По обновлению</option>
+            </select>
+          </label>
+        </div>
       )}
+      {filtered.length ? <RequestRows items={filtered} /> : <div className="ph">Заявок нет</div>}
     </>
   );
 }
-export function Notifications({ compact = false }: { compact?: boolean }) {
+export function Notifications({ drawer = false }: { drawer?: boolean }) {
   const q = useQuery({
     queryKey: ['notifications'],
     queryFn: () =>
@@ -178,21 +161,21 @@ export function Notifications({ compact = false }: { compact?: boolean }) {
     refetchInterval: 10000,
   });
   return (
-    <section className="paper">
-      {compact ? <h2>Новые уведомления</h2> : <h1>Уведомления</h1>}
+    <section>
+      {!drawer && <h1>Уведомления</h1>}
       {q.error ? (
         <p role="alert">{q.error.message}</p>
       ) : q.isPending ? (
-        <p>Загрузка…</p>
+        <div className="ph">Загрузка…</div>
       ) : q.data.length ? (
-        (compact ? q.data.slice(0, 3) : q.data).map((n) => (
-          <Link key={n.id} className="p-notice" to={'/requests/' + n.requestId}>
+        q.data.map((n) => (
+          <Link className="ni un p-notice" key={n.id} to={'/requests/' + n.requestId}>
             {n.text}
-            <small>{date(n.created)}</small>
+            <i>{date(n.created)}</i>
           </Link>
         ))
       ) : (
-        <p>Новых уведомлений нет.</p>
+        <div className="ph">Уведомлений нет.</div>
       )}
     </section>
   );

@@ -1230,6 +1230,14 @@
           },
           "unread": {
             "type": "boolean"
+          },
+          "equipment": {
+            "type": "string",
+            "nullable": true
+          },
+          "engineer": {
+            "type": "string",
+            "nullable": true
           }
         },
         "required": [
@@ -1242,7 +1250,9 @@
           "created",
           "updated",
           "deadline",
-          "unread"
+          "unread",
+          "equipment",
+          "engineer"
         ]
       },
       "Entry": {
@@ -1361,6 +1371,10 @@
           },
           "deliveryHelp": {
             "type": "boolean"
+          },
+          "equipment": {
+            "type": "string",
+            "nullable": true
           }
         },
         "required": [
@@ -1382,7 +1396,8 @@
           "engineer",
           "completed",
           "result",
-          "deliveryHelp"
+          "deliveryHelp",
+          "equipment"
         ]
       },
       "Message": {

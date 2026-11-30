@@ -69,6 +69,8 @@ export interface PortalFile {
   size: number;
 }
 export interface PortalSummary {
+  equipment: string | null;
+  engineer: string | null;
   id: string;
   number: string | null;
   status: PortalStatus;

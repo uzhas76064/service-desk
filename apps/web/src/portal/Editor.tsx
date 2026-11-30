@@ -122,25 +122,8 @@ export function Editor({ profile, existing }: { profile: Profile; existing?: Por
           </>
         ) : (
           <>
-            <h2>Обслуживание ККТ</h2>
-            <p>
-              {profile.organization} · {profile.contact} · {profile.phone}
-            </p>
             <label>
-              Тип работ
-              <select
-                value={draft.type ?? ''}
-                onChange={(e) => change('type', e.target.value as Draft['type'])}
-              >
-                <option value="">Выберите тип работ</option>
-                {types.data?.map((t) => (
-                  <option key={t}>{t}</option>
-                ))}
-              </select>
-            </label>
-            {types.error && <p role="alert">{types.error.message}</p>}
-            <label>
-              Касса
+              Техника
               <select
                 value={draft.equipment ?? ''}
                 onChange={(e) => change('equipment', e.target.value || null)}
@@ -153,6 +136,31 @@ export function Editor({ profile, existing }: { profile: Profile; existing?: Por
                 ))}
               </select>
             </label>
+            {types.error && <p role="alert">{types.error.message}</p>}
+            <div className="row">
+              <label>
+                Тип работ
+                <select
+                  value={draft.type ?? ''}
+                  onChange={(e) => change('type', e.target.value as Draft['type'])}
+                >
+                  <option value="">Выберите тип работ</option>
+                  {types.data?.map((t) => (
+                    <option key={t}>{t}</option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Приоритет
+                <select
+                  value={draft.priority}
+                  onChange={(e) => change('priority', e.target.value as Draft['priority'])}
+                >
+                  <option value="normal">Плановая (SLA 24 ч)</option>
+                  <option value="urgent">Аварийная (SLA 4 ч)</option>
+                </select>
+              </label>
+            </div>
             {machine && (
               <small>
                 {[machine.fn && 'ФН ' + machine.fn, machine.ofd && 'ОФД ' + machine.ofd]
@@ -160,20 +168,11 @@ export function Editor({ profile, existing }: { profile: Profile; existing?: Por
                   .join(' · ')}
               </small>
             )}
-            <label>
-              Приоритет
-              <select
-                value={draft.priority}
-                onChange={(e) => change('priority', e.target.value as Draft['priority'])}
-              >
-                <option value="normal">Плановая · 24 часа</option>
-                <option value="urgent">Аварийная · 4 часа</option>
-              </select>
-            </label>
+
             <label>
               Описание проблемы
               <textarea
-                rows={5}
+                rows={3}
                 maxLength={4000}
                 placeholder="Что произошло с кассой?"
                 value={draft.problem}

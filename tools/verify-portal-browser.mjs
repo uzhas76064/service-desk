@@ -24,6 +24,8 @@ await pool.query('INSERT INTO portal_accounts(login,password_hash,profile) VALUE
   await bcrypt.hash(password, 4),
   JSON.stringify(profile),
 ]);
+// The test server uses a random local port instead of the configured dev origin.
+process.env.PORTAL_ORIGIN = '';
 const app = await buildApp({ repo: 'mysql' });
 await app.register(require('@fastify/static'), {
   root: path.resolve('apps/web/dist'),
@@ -69,14 +71,14 @@ try {
   await page.type('input[autocomplete=username]', login);
   await page.type('input[type=password]', password);
   await button('Войти');
-  await button('Создать заявку');
+  await button('+ Заявка');
   await page.waitForSelector('option[value="one"]');
   await page.waitForFunction(() =>
     [...document.querySelectorAll('option')].some((o) => o.text === 'Замена ФН'),
   );
   await page.setViewport({ width: 1365, height: 900 });
   await page.screenshot({ path: 'data/portal-form.png', fullPage: true });
-  await page.select('form select', 'Замена ФН');
+  await page.select('form .row select', 'Замена ФН');
   await page.type('textarea', 'Требуется заменить накопитель.');
   await button('Сохранить черновик');
   await button('Продолжить заполнение');
@@ -100,7 +102,7 @@ try {
   await page.screenshot({ path: 'data/portal-mobile.png', fullPage: true });
   if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth))
     throw Error('Horizontal overflow');
-  await button('Мой профиль');
+  await button('Профиль');
   await page.waitForFunction(() => document.body.textContent.includes('T-01'));
   await Promise.all([page.waitForNavigation({ waitUntil: 'networkidle0' }), button('Выйти')]);
   await page.waitForSelector('input[type=password]');

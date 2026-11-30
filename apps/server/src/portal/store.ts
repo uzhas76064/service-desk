@@ -81,6 +81,8 @@ export async function requestRow(
 }
 export function summary(row: RequestRow): PortalSummary {
   return {
+    equipment: row.profile.equipment.find((k) => k.id === row.draft.equipment)?.model ?? null,
+    engineer: row.engineer,
     id: row.id,
     number: row.number,
     status: row.status,

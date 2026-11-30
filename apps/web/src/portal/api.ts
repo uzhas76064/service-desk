@@ -39,8 +39,9 @@ export function upload(path: string, file: File) {
 export const date = (iso: string) =>
   new Intl.DateTimeFormat('ru-RU', {
     day: '2-digit',
-    month: 'short',
-    year: 'numeric',
+    month: '2-digit',
     hour: '2-digit',
     minute: '2-digit',
-  }).format(new Date(iso));
+  })
+    .format(new Date(iso))
+    .replace(',', '');
