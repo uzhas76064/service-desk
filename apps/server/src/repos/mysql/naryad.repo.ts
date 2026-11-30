@@ -79,7 +79,7 @@ export class MysqlNaryadRepo implements INaryadRepo {
     };
   }
 
-  async create(data: CreateNaryad, actor: Actor): Promise<NaryadDetail> {
+  async create(data: CreateNaryad, actor: Actor, portalKey?: string): Promise<NaryadDetail> {
     const conn = await this.pool.getConnection();
     try {
       await conn.beginTransaction();
@@ -91,8 +91,8 @@ export class MysqlNaryadRepo implements INaryadRepo {
         `INSERT INTO naryads (title, org_name, address, contacts_raw, contact_name, phone, phone_extra,
          priority, description, is_onsite, in_settlement, status, executor_id,
          planned_date, planned_time, deadline_at, kkt_model, kkt_serial,
-         client_id, template_id, source, created_by)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'manual', ?)`,
+         client_id, template_id, source, created_by${portalKey ? ', portal_key' : ''})
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'manual', ?${portalKey ? ', ?' : ''})`,
         [
           data.title, data.org_name ?? null, data.address ?? null, data.contacts_raw ?? null,
           data.contact_name ?? null, phone, data.phone_extra ?? null,
@@ -100,7 +100,7 @@ export class MysqlNaryadRepo implements INaryadRepo {
           status, data.executor_id ?? null,
           data.planned_date ?? null, data.planned_time ?? null, data.deadline_at ?? null,
           data.kkt_model ?? null, data.kkt_serial ?? null,
-          data.client_id ?? null, data.template_id ?? null, actor.id,
+          data.client_id ?? null, data.template_id ?? null, actor.id, ...(portalKey ? [portalKey] : []),
         ],
       );
 
@@ -402,8 +402,10 @@ export class MysqlNaryadRepo implements INaryadRepo {
   }
 
   private mapNaryad(row: RowDataPacket): Naryad {
+    const { portal_key, ...fields } = row;
     return {
-      ...row,
+      ...fields,
+      from_portal: !!portal_key,
       is_onsite: !!row.is_onsite,
       in_settlement: !!row.in_settlement,
       planned_date: row.planned_date ? new Date(row.planned_date).toISOString().slice(0, 10) : null,

@@ -48,6 +48,7 @@ export interface WorkType {
 }
 
 export interface Naryad {
+  from_portal?: boolean;
   id: number;
   legacy_id: number | null;
   client_id: number | null;

@@ -15,7 +15,7 @@ export interface Actor {
 export interface INaryadRepo {
   list(filter: ListNaryadsFilter): Promise<PaginatedResult<NaryadWithItems>>;
   getById(id: number): Promise<NaryadDetail | null>;
-  create(data: CreateNaryad, actor: Actor): Promise<NaryadDetail>;
+  create(data: CreateNaryad, actor: Actor, portalKey?: string): Promise<NaryadDetail>;
   update(id: number, data: UpdateNaryad, actor: Actor): Promise<NaryadDetail>;
   changeStatus(id: number, status: NaryadStatus, version: number, extra: {
     comment?: string | null;

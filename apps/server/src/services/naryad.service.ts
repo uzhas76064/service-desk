@@ -14,8 +14,8 @@ export class NaryadService {
     return this.repo.getById(id);
   }
 
-  create(data: CreateNaryad, actor: Actor) {
-    return this.repo.create(data, actor);
+  create(data: CreateNaryad, actor: Actor, portalKey?: string) {
+    return this.repo.create(data, actor, portalKey);
   }
 
   update(id: number, data: UpdateNaryad, actor: Actor) {

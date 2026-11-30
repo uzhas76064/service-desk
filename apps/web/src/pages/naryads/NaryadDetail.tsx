@@ -5,6 +5,7 @@ import { useToast } from '../../components/Toast.js';
 import { StatusBadge, PriorityBadge } from '../../components/StatusBadge.js';
 import { NaryadInfo } from './NaryadInfo.js';
 import { StatusActions } from './StatusActions.js';
+import { StaffThread } from '../../portal/StaffThread.js';
 import { useAuth } from '../../auth.js';
 
 export function NaryadDetail() {
@@ -85,6 +86,7 @@ export function NaryadDetail() {
           <StatusActions naryad={n} executorName={executor?.full_name} onStatusChange={(p) => statusMut.mutate(p)} isPending={statusMut.isPending} />
         </div>
       </div>
+      {n.from_portal && <StaffThread ticket={n.id} />}
     </div>
   );
 }

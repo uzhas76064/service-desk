@@ -1,4 +1,7 @@
 import Fastify from 'fastify';
+import { LocalDesk, DemoDesk } from './portal/adapter.js';
+import { PortalWorker } from './portal/worker.js';
+import { portalRoutes } from './portal/routes.js';
 import cors from '@fastify/cors';
 import cookie from '@fastify/cookie';
 import { ZodError } from 'zod';
@@ -29,11 +32,11 @@ declare module 'fastify' {
   }
 }
 
-export async function buildApp(opts?: { repo?: 'memory' | 'mysql' }) {
+export async function buildApp(opts?: { repo?: 'memory' | 'mysql'; portalWorker?: boolean }) {
   const repoMode = opts?.repo ?? (process.env.REPO === 'memory' ? 'memory' : process.env.DB_HOST ? 'mysql' : 'memory');
   const app = Fastify({ logger: false });
 
-  await app.register(cors, { origin: true, credentials: true });
+  await app.register(cors, { origin: process.env.PORTAL_ADAPTER ? (process.env.PORTAL_ORIGIN || false) : true, credentials: true });
   await app.register(cookie);
 
   app.setErrorHandler((error, _req, reply) => {
@@ -73,7 +76,7 @@ export async function buildApp(opts?: { repo?: 'memory' | 'mysql' }) {
   const PUBLIC_PATHS = new Set(['/api/auth/login', '/api/auth/logout', '/api/health']);
   app.addHook('preHandler', (req, reply, done) => {
     const path = req.url.split('?')[0];
-    if (PUBLIC_PATHS.has(path) || !path.startsWith('/api/')) return done();
+    if (req.routeOptions.config.portal || PUBLIC_PATHS.has(path) || !path.startsWith('/api/')) return done();
     requireAuth(req, reply, done);
   });
 
@@ -83,6 +86,23 @@ export async function buildApp(opts?: { repo?: 'memory' | 'mysql' }) {
   workTypeRoutes(app, workTypeRepo);
   templateRoutes(app, templateRepo);
   importRoutes(app, importService, importBatchRepo);
+
+  if (process.env.PORTAL_ADAPTER) {
+    const mode = process.env.PORTAL_ADAPTER;
+    if (repoMode !== 'mysql' || !['local', 'demo'].includes(mode)) {
+      throw new Error('Для кабинета настройте MySQL и PORTAL_ADAPTER=local или demo');
+    }
+    if (process.env.NODE_ENV === 'production' && (
+      !process.env.PORTAL_ORIGIN?.startsWith('https://') ||
+      (process.env.JWT_SECRET?.length ?? 0) < 32
+    )) {
+      throw new Error('Для кабинета требуются HTTPS и JWT_SECRET длиной от 32 символов');
+    }
+    const pool = getPool();
+    const local = new LocalDesk(pool, naryadService);
+    const desk = mode === 'demo' ? new DemoDesk(local, () => process.env.PORTAL_DEMO_FAULT) : local;
+    portalRoutes(app, pool, new PortalWorker(pool, desk), opts?.portalWorker);
+  }
 
   if (process.env.NODE_ENV === 'production') {
     const webDist = new URL('../../web/dist', import.meta.url).pathname.replace(/^\/([A-Z]:)/, '$1');

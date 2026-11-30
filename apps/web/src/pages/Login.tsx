@@ -39,6 +39,7 @@ export function Login() {
           <button type="submit" className="btn btn-primary" style={{ width: '100%', marginTop: 8 }} disabled={pending}>
             {pending ? 'Вход...' : 'Войти'}
           </button>
+          <p style={{marginBottom:0}}><a href="/portal/">Личный кабинет клиента</a></p>
         </div>
       </form>
     </div>
