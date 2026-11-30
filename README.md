@@ -4,13 +4,25 @@
 
 ## Локальный запуск
 
-1. Установите Node.js 22 или новее и MySQL 8.4. Из корня проекта выполните `npm ci`. Для новой локальной базы можно выполнить `docker compose up -d`.
+1. Установите Git и Node.js 22. В PowerShell или Git Bash выполните:
+
+   ```bash
+   git clone https://github.com/uzhas76064/service-desk.git
+   cd service-desk
+   npm.cmd ci
+   ```
+
+   На Linux и macOS используйте `npm` вместо `npm.cmd`. Команда `npm ci` устанавливает версии из `package-lock.json`. bcrypt 6 поставляется с готовым модулем для Windows x64, поэтому ручной `npm rebuild bcrypt` больше не требуется. Если ранее запускали `npm audit fix --force`, проверьте `git diff -- package.json package-lock.json apps/server/package.json packages/shared/package.json apps/web/package.json` и восстановите из Git только случайные изменения зависимостей перед `npm ci`.
+
+   Для новой локальной БД с установленным и запущенным Docker Desktop выполните `docker compose up -d`. Если уже есть рабочая MySQL 8.4, укажите её параметры в `.env`.
 2. Скопируйте `.env.example` в `.env`. Укажите реквизиты **нужной базы**, `PORTAL_ADAPTER=local`, случайный `JWT_SECRET`, `PORTAL_ORIGIN=http://localhost:5173`. Оставьте `BOT_TOKEN` пустым, если Telegram не используется. Кабинету требуется MySQL. При пустом `PORTAL_ADAPTER` работает прежний режим панели.
 3. Выполните `npm run build`, затем `node --env-file=.env apps/server/dist/migrate.js`. Команда применяет миграции к выбранной базе. Перед обновлением рабочей базы сделайте резервную копию.
 4. Для каждой клиентской учётной записи подготовьте JSON профиля по образцу `docs/profile.example.json`. Заполните его карточкой конкретной организации и кассами представителя. Файлы с реальными данными храните за пределами Git, например в игнорируемом каталоге `data/`. Передайте временный пароль через переменную окружения `PORTAL_ACCOUNT_PASSWORD` из менеджера секретов. Выполните `node --env-file=.env apps/server/dist/portal/admin.js create LOGIN data/profile.json` и очистите переменную из сессии. У клиента собственный логин. Учётные записи панели выдаются отдельно.
 5. В двух терминалах запустите `npm run dev:server` и `npm run dev:web`. Откройте [личный кабинет](http://localhost:5173/portal/) или [панель сотрудников](http://localhost:5173/). Для проверки создайте заявку, дождитесь номера, откройте соответствующий наряд в панели и отправьте публичный вопрос.
 
 ## Эксплуатация
+
+Для обновления остановите сервер, затем выполните `git switch master`, `git pull --ff-only`, `npm ci` и `npm run build`. При появлении новых миграций сделайте резервную копию MySQL и выполните `node --env-file=.env apps/server/dist/migrate.js`. Затем запустите сервер снова. Git переносит код. Рабочие данные и `.env` настраиваются отдельно.
 
 Для production задайте `NODE_ENV=production`, `PORTAL_ADAPTER=local`, `PORTAL_ORIGIN=https://ваш-домен`, отдельный случайный `JWT_SECRET` (минимум 32 символа), собственные пароли БД и сотрудников. Замените начальный пароль панели из старой миграции перед внешним доступом. Настройте TLS на обратном прокси и направьте SPA и API на один origin. Соберите проект, примените миграции и запустите `npm start` или существующий PM2-конфиг. Проверка процесса доступна по `/api/health`. Резервная копия MySQL включает вложения, историю и незавершённые операции.
 
