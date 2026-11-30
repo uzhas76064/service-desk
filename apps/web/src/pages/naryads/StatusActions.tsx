@@ -1,16 +1,16 @@
 import { useState } from 'react';
 import { Modal } from '../../components/Modal.js';
 import { Confirm } from '../../components/Confirm.js';
-import { STATUS_TRANSITIONS } from '@service-desk/shared';
+import { needsExecutor, STATUS_TRANSITIONS } from '@service-desk/shared';
 import type { NaryadStatus } from '@service-desk/shared';
 
 const STATUS_ACTION_LABELS: Record<string, string> = {
   assigned: 'Назначить',
-  accepted: 'Принять',
+  accepted: 'Отметить принятие',
   new: 'Снять назначение',
-  in_progress: 'Начать работу',
+  in_progress: 'Отметить начало работы',
   on_hold: 'Отложить',
-  done: 'Завершить',
+  done: 'Отметить выполнение',
   cancelled: 'Отменить',
 };
 
@@ -18,16 +18,18 @@ interface Props {
   naryad: any;
   onStatusChange: (payload: any) => void;
   isPending: boolean;
+  executorName?: string;
 }
 
-export function StatusActions({ naryad: n, onStatusChange, isPending }: Props) {
+export function StatusActions({ naryad: n, onStatusChange, isPending, executorName }: Props) {
   const [statusModal, setStatusModal] = useState<NaryadStatus | null>(null);
   const [comment, setComment] = useState('');
   const [resolution, setResolution] = useState('');
   const [reason, setReason] = useState('');
   const [cancelConfirm, setCancelConfirm] = useState(false);
 
-  const transitions = STATUS_TRANSITIONS[n.status as NaryadStatus] || [];
+  const transitions = (STATUS_TRANSITIONS[n.status as NaryadStatus] || [])
+    .filter((status) => status !== 'assigned' && (n.executor_id != null || !needsExecutor(status)));
 
   function handleSubmit() {
     if (!statusModal) return;
@@ -43,16 +45,22 @@ export function StatusActions({ naryad: n, onStatusChange, isPending }: Props) {
     <>
       <div className="card">
         <div className="section-title" style={{ margin: '0 0 8px', border: 0, padding: 0 }}>Действия</div>
+        {n.executor_id != null ? (
+          <p>Исполнитель: {executorName ?? `№${n.executor_id}`}. Отметки из панели записываются от вашего имени.</p>
+        ) : n.status !== 'cancelled' && (
+          <p>Чтобы отмечать этапы работы, назначьте исполнителя в форме редактирования.</p>
+        )}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           {transitions.map((to) => (
             <button key={to} className={`btn ${to === 'cancelled' ? 'btn-danger' : ''} ${to === 'done' ? 'btn-primary' : ''}`}
+              disabled={isPending}
               onClick={() => {
                 if (to === 'cancelled') { setCancelConfirm(true); return; }
                 if (to === 'done' || to === 'on_hold') { setStatusModal(to); setComment(''); setResolution(''); setReason(''); return; }
                 onStatusChange({ status: to, version: n.version });
               }}
             >
-              {STATUS_ACTION_LABELS[to] || to}
+              {n.status === 'done' && to === 'in_progress' ? 'Вернуть в работу' : STATUS_ACTION_LABELS[to]}
             </button>
           ))}
         </div>

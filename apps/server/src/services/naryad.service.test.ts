@@ -38,7 +38,7 @@ describe('NaryadService — full lifecycle', () => {
       method: 'POST',
       url: '/api/naryads',
       ...auth(),
-      payload: { title: 'Пауза' },
+      payload: { title: 'Пауза', executor_id: 1 },
     });
     let n = create.json();
 

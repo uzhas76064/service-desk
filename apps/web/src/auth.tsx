@@ -2,12 +2,7 @@ import { createContext, useContext, useState, useEffect } from 'react';
 import type { ReactNode } from 'react';
 import { api, ApiError } from './api.js';
 
-interface AuthUser {
-  id: number;
-  login: string;
-  full_name: string;
-  role: 'admin' | 'manager';
-}
+import type { SessionUser as AuthUser } from '@service-desk/shared';
 
 interface AuthContextValue {
   user: AuthUser | null;

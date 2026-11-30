@@ -5,8 +5,9 @@ import { useEffect } from 'react';
 import { api } from '../../api.js';
 import { useToast } from '../../components/Toast.js';
 import { WorkItemsEditor } from './WorkItemsEditor.js';
+import { useAuth } from '../../auth.js';
 
-interface FormValues {
+export interface FormValues {
   title: string;
   org_name: string;
   address: string;
@@ -41,6 +42,7 @@ export function NaryadForm() {
   const nav = useNavigate();
   const toast = useToast();
   const qc = useQueryClient();
+  const { user } = useAuth();
 
   const { data: existing } = useQuery({
     queryKey: ['naryad', id || copyId],
@@ -223,10 +225,17 @@ export function NaryadForm() {
                 <label className="form-label">Исполнитель</label>
                 <select className="form-input" {...register('executor_id')}>
                   <option value="">— не назначен —</option>
-                  {(executors || []).filter((e: any) => e.status === 'active').map((e: any) => (
-                    <option key={e.id} value={e.id}>{e.full_name}</option>
+                  {(executors || []).map((e: any) => (
+                    <option key={e.id} value={e.id}>
+                      {e.full_name}{e.status === 'disabled' ? ' (отключён)' : e.status === 'pending' ? ' (ожидает подтверждения)' : e.status === 'invited' ? ' (приглашён)' : ''}
+                    </option>
                   ))}
                 </select>
+                {user?.executor_id != null && (
+                  <button type="button" className="btn btn-sm" onClick={() => setValue('executor_id', String(user.executor_id), { shouldDirty: true })}>
+                    Назначить себе
+                  </button>
+                )}
               </div>
               <div style={{ display: 'flex', gap: 16 }}>
                 <label style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 13 }}>

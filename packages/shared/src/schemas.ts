@@ -103,6 +103,12 @@ export const loginSchema = z.object({
   password: z.string().min(1, 'Пароль обязателен'),
 });
 
+export const executorAccountSchema = z.object({
+  login: z.string().trim().min(1, 'Введите логин').max(64, 'Логин должен содержать не более 64 символов'),
+  password: z.string().min(8, 'Пароль должен содержать не менее 8 символов')
+    .refine((value) => new TextEncoder().encode(value).length <= 72, 'Пароль должен занимать не более 72 байт'),
+});
+
 export type CreateNaryad = z.infer<typeof createNaryadSchema>;
 export type UpdateNaryad = z.infer<typeof updateNaryadSchema>;
 export type ChangeStatus = z.infer<typeof changeStatusSchema>;

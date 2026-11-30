@@ -9,3 +9,5 @@ uploads/
 .DS_Store
 *.tsbuildinfo
 .idea/
+/service-desk.zip
+/servicedesk.sql

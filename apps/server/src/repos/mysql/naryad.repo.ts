@@ -3,7 +3,7 @@ import type {
   Naryad, NaryadWithItems, NaryadDetail, NaryadEvent, NaryadWorkItem, NaryadPhoto,
   CreateNaryad, UpdateNaryad, ListNaryadsFilter, NaryadStatus, WorkItemInput, PaginatedResult,
 } from '@service-desk/shared';
-import { canTransition, normalizePhone } from '@service-desk/shared';
+import { canTransition, needsExecutor, normalizePhone } from '@service-desk/shared';
 import type { INaryadRepo, Actor } from '../interfaces.js';
 import { VersionConflictError, InvalidTransitionError } from '../errors.js';
 
@@ -246,12 +246,20 @@ export class MysqlNaryadRepo implements INaryadRepo {
         throw new InvalidTransitionError(n.status, status);
       }
 
+      if (actor.type === 'executor' && (n.executor_id !== actor.id || n.status === 'done')) {
+        throw new Error('Действие недоступно исполнителю');
+      }
+      if (needsExecutor(status) && n.executor_id == null) {
+        throw new Error('Сначала назначьте исполнителя');
+      }
+
       if (status === 'done' && !extra.resolution) throw new Error('Поле «что сделано» обязательно');
       if (status === 'cancelled' && !extra.cancel_reason) throw new Error('Причина отмены обязательна');
       if (status === 'on_hold' && !extra.hold_reason) throw new Error('Причина откладывания обязательна');
 
       const sets = ['status = ?', 'version = version + 1'];
       const vals: unknown[] = [status];
+      if (status === 'new') sets.push('executor_id = NULL');
 
       if (status === 'done') {
         sets.push('resolution = ?', 'done_at = NOW()');
@@ -284,19 +292,35 @@ export class MysqlNaryadRepo implements INaryadRepo {
     }
   }
 
-  async grabFromPool(id: number, executorId: number): Promise<NaryadDetail | null> {
-    const [result] = await this.pool.query<ResultSetHeader>(
-      "UPDATE naryads SET executor_id = ?, status = 'accepted', version = version + 1 WHERE id = ? AND status = 'new' AND executor_id IS NULL",
-      [executorId, id],
-    );
-    if (result.affectedRows === 0) return null;
-
-    await this.pool.query(
-      `INSERT INTO naryad_events (naryad_id, actor_type, actor_id, event_type, from_status, to_status)
-       VALUES (?, 'executor', ?, 'grabbed_from_pool', 'new', 'accepted')`,
-      [id, executorId],
-    );
-
+  async grabFromPool(id: number, executorId: number, actor: Actor = { type: 'executor', id: executorId }): Promise<NaryadDetail | null> {
+    const conn = await this.pool.getConnection();
+    try {
+      await conn.beginTransaction();
+      const [result] = await conn.execute<ResultSetHeader>(
+        "UPDATE naryads SET executor_id = ?, status = 'accepted', version = version + 1 WHERE id = ? AND status = 'new' AND executor_id IS NULL",
+        [executorId, id],
+      );
+      if (result.affectedRows === 0) {
+        await conn.rollback();
+        return null;
+      }
+      await this.insertEvent(conn, {
+        naryad_id: id,
+        actor_type: actor.type,
+        actor_id: actor.id,
+        event_type: 'grabbed_from_pool',
+        from_status: 'new',
+        to_status: 'accepted',
+        changes: { executor_id: { old: null, new: executorId } },
+        comment: null,
+      });
+      await conn.commit();
+    } catch (error) {
+      await conn.rollback();
+      throw error;
+    } finally {
+      conn.release();
+    }
     return this.getById(id);
   }
 

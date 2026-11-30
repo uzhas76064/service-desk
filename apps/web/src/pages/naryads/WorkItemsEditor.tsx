@@ -1,10 +1,11 @@
 import type { UseFieldArrayReturn, UseFormRegister } from 'react-hook-form';
+import type { FormValues } from './NaryadForm.js';
 
 interface Props {
-  fields: UseFieldArrayReturn['fields'];
-  append: UseFieldArrayReturn['append'];
-  remove: UseFieldArrayReturn['remove'];
-  register: UseFormRegister<any>;
+  fields: UseFieldArrayReturn<FormValues, 'work_items'>['fields'];
+  append: UseFieldArrayReturn<FormValues, 'work_items'>['append'];
+  remove: UseFieldArrayReturn<FormValues, 'work_items'>['remove'];
+  register: UseFormRegister<FormValues>;
   workTypes: any[];
 }
 

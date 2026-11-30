@@ -37,6 +37,8 @@ export const api = {
       request<any>(`/naryads/${id}/status`, { method: 'POST', body: JSON.stringify(data) }),
     grab: (id: number, executor_id: number) =>
       request<any>(`/naryads/${id}/grab`, { method: 'POST', body: JSON.stringify({ executor_id }) }),
+    grabSelf: (id: number) =>
+      request<any>(`/naryads/${id}/grab-self`, { method: 'POST', body: '{}' }),
   },
   executors: {
     list: () => request<any[]>('/executors'),
@@ -46,6 +48,8 @@ export const api = {
       request<any>(`/executors/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
     invite: (id: number) =>
       request<any>(`/executors/${id}/invite`, { method: 'POST', body: '{}' }),
+    createAccount: (id: number, data: { login: string; password: string }) =>
+      request<{ id: number; login: string }>(`/executors/${id}/account`, { method: 'POST', body: JSON.stringify(data) }),
     setStatus: (id: number, status: string) =>
       request<any>(`/executors/${id}/status`, { method: 'POST', body: JSON.stringify({ status }) }),
   },

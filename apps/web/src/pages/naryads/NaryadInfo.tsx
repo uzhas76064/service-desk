@@ -1,12 +1,14 @@
 import { formatDate } from '../../utils.js';
+import type { NaryadEvent } from '@service-desk/shared';
 
 interface Props {
   naryad: any;
   executor: any;
   wtMap: Map<number, any>;
+  actorName: (event: NaryadEvent) => string | undefined;
 }
 
-export function NaryadInfo({ naryad: n, executor, wtMap }: Props) {
+export function NaryadInfo({ naryad: n, executor, wtMap, actorName }: Props) {
   return (
     <div>
       <div className="card">
@@ -81,6 +83,7 @@ export function NaryadInfo({ naryad: n, executor, wtMap }: Props) {
               <li key={ev.id}>
                 <strong>{ev.event_type}</strong>
                 {ev.from_status && <> {ev.from_status} → {ev.to_status}</>}
+                <div>Автор: {ev.actor_id != null ? actorName(ev) : ev.actor_type === 'system' ? 'Система' : 'Не указан'}</div>
                 {ev.comment && <div style={{ fontSize: 12 }}>{ev.comment}</div>}
                 <div className="time">{new Date(ev.created_at).toLocaleString('ru')}</div>
               </li>

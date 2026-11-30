@@ -127,6 +127,10 @@ export function createBot(executorRepo: IExecutorRepo, naryadRepo: INaryadRepo, 
       await ctx.reply('Ваш аккаунт отключён. Обратитесь к менеджеру.');
       return null;
     }
+    if (executor.status !== 'active') {
+      await ctx.reply('Дождитесь подтверждения регистрации менеджером.');
+      return null;
+    }
     return executor;
   }
 
@@ -242,6 +246,9 @@ export function createBot(executorRepo: IExecutorRepo, naryadRepo: INaryadRepo, 
       return ctx.answerCallbackQuery({ text: 'Наряд не найден' });
     }
 
+    if (naryad.executor_id !== executor.id) {
+      return ctx.answerCallbackQuery({ text: 'Этот наряд не назначен вам' });
+    }
     const kb = buildStatusKeyboard(naryad.id, naryad.status);
     await ctx.answerCallbackQuery();
     if (!wtNames.size) await refreshWorkTypes();

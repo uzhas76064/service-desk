@@ -159,7 +159,7 @@ describe('PUT /api/naryads/:id', () => {
 });
 
 describe('POST /api/naryads/:id/status', () => {
-  it('transitions new → accepted', async () => {
+  it('rejects acceptance without an assigned executor', async () => {
     const create = await app.inject({
       method: 'POST', url: '/api/naryads', ...auth(),
       payload: { title: 'Для перехода' },
@@ -170,14 +170,20 @@ describe('POST /api/naryads/:id/status', () => {
       method: 'POST', url: `/api/naryads/${n.id}/status`, ...auth(),
       payload: { status: 'accepted', version: n.version },
     });
-    expect(res.statusCode).toBe(200);
-    expect(res.json().status).toBe('accepted');
+    expect(res.statusCode).toBe(400);
+    expect(res.json().error).toBe('Сначала назначьте исполнителя');
   });
 
   it('transitions accepted → in_progress → done', async () => {
+    const executor = await app.inject({
+      method: 'POST', url: '/api/executors', ...auth(),
+      payload: { full_name: 'Максим — тестовый исполнитель' },
+    });
+    expect(executor.statusCode).toBe(201);
+    const executorId = executor.json().id;
     const create = await app.inject({
       method: 'POST', url: '/api/naryads', ...auth(),
-      payload: { title: 'Полный цикл' },
+      payload: { title: 'Полный цикл', executor_id: executorId },
     });
     let n = create.json();
 
@@ -200,6 +206,8 @@ describe('POST /api/naryads/:id/status', () => {
     });
     n = res.json();
     expect(n.status).toBe('done');
+    expect(n.executor_id).toBe(executorId);
+    expect(n.events.at(-1)).toMatchObject({ actor_type: 'user', actor_id: 1, to_status: 'done' });
     expect(n.resolution).toBe('Замена ФН выполнена');
     expect(n.done_at).toBeDefined();
   });

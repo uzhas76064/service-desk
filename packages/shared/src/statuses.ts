@@ -23,3 +23,7 @@ export const STATUS_TRANSITIONS: Record<NaryadStatus, NaryadStatus[]> = {
 export function canTransition(from: NaryadStatus, to: NaryadStatus): boolean {
   return STATUS_TRANSITIONS[from].includes(to);
 }
+
+export function needsExecutor(status: NaryadStatus): boolean {
+  return status !== 'new' && status !== 'cancelled';
+}

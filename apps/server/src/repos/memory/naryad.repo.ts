@@ -2,7 +2,7 @@ import type {
   Naryad, NaryadWithItems, NaryadDetail, NaryadEvent, NaryadWorkItem, NaryadPhoto,
   CreateNaryad, UpdateNaryad, ListNaryadsFilter, NaryadStatus, WorkItemInput, PaginatedResult,
 } from '@service-desk/shared';
-import { canTransition, normalizePhone } from '@service-desk/shared';
+import { canTransition, needsExecutor, normalizePhone } from '@service-desk/shared';
 import type { INaryadRepo, Actor } from '../interfaces.js';
 import { VersionConflictError, InvalidTransitionError } from '../errors.js';
 import * as fix from '../fixtures.js';
@@ -205,12 +205,20 @@ export class MemoryNaryadRepo implements INaryadRepo {
       throw new InvalidTransitionError(n.status, status);
     }
 
+    if (actor.type === 'executor' && (n.executor_id !== actor.id || n.status === 'done')) {
+      throw new Error('Действие недоступно исполнителю');
+    }
+    if (needsExecutor(status) && n.executor_id == null) {
+      throw new Error('Сначала назначьте исполнителя');
+    }
+
     if (status === 'done' && !extra.resolution) throw new Error('Поле «что сделано» обязательно');
     if (status === 'cancelled' && !extra.cancel_reason) throw new Error('Причина отмены обязательна');
     if (status === 'on_hold' && !extra.hold_reason) throw new Error('Причина откладывания обязательна');
 
     const fromStatus = n.status;
     n.status = status;
+    if (status === 'new') n.executor_id = null;
     n.version++;
     n.updated_at = new Date().toISOString();
 
@@ -235,7 +243,7 @@ export class MemoryNaryadRepo implements INaryadRepo {
     return (await this.getById(id))!;
   }
 
-  async grabFromPool(id: number, executorId: number): Promise<NaryadDetail | null> {
+  async grabFromPool(id: number, executorId: number, actor: Actor = { type: 'executor', id: executorId }): Promise<NaryadDetail | null> {
     const n = this.naryads.find((r) => r.id === id && r.status === 'new' && r.executor_id === null);
     if (!n) return null;
     n.executor_id = executorId;
@@ -245,12 +253,12 @@ export class MemoryNaryadRepo implements INaryadRepo {
 
     await this.addEvent({
       naryad_id: id,
-      actor_type: 'executor',
-      actor_id: executorId,
+      actor_type: actor.type,
+      actor_id: actor.id,
       event_type: 'grabbed_from_pool',
       from_status: 'new',
       to_status: 'accepted',
-      changes: null,
+      changes: { executor_id: { old: null, new: executorId } },
       comment: null,
     });
 

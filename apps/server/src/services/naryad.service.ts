@@ -31,7 +31,7 @@ export class NaryadService {
     }, actor);
   }
 
-  grabFromPool(naryadId: number, executorId: number) {
-    return this.repo.grabFromPool(naryadId, executorId);
+  grabFromPool(naryadId: number, executorId: number, actor?: Actor) {
+    return this.repo.grabFromPool(naryadId, executorId, actor);
   }
 }

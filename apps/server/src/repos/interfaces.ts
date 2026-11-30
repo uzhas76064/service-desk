@@ -23,7 +23,7 @@ export interface INaryadRepo {
     cancel_reason?: string | null;
     hold_reason?: string | null;
   }, actor: Actor): Promise<NaryadDetail>;
-  grabFromPool(id: number, executorId: number): Promise<NaryadDetail | null>;
+  grabFromPool(id: number, executorId: number, actor?: Actor): Promise<NaryadDetail | null>;
   setWorkItems(naryadId: number, items: WorkItemInput[]): Promise<NaryadWorkItem[]>;
   addEvent(event: Omit<NaryadEvent, 'id' | 'created_at'>): Promise<NaryadEvent>;
   addPhoto(naryadId: number, filePath: string, executorId?: number | null, tgFileId?: string | null): Promise<NaryadPhoto>;
@@ -56,9 +56,13 @@ export interface ITemplateRepo {
   remove(id: number): Promise<boolean>;
 }
 
+export type NewExecutorAccount = Pick<User, 'login' | 'password_hash' | 'full_name'> & { executor_id: number };
+
 export interface IUserRepo {
   getByLogin(login: string): Promise<User | null>;
   getById(id: number): Promise<User | null>;
+  getNames(ids: number[]): Promise<Map<number, string>>;
+  createExecutorAccount(data: NewExecutorAccount): Promise<User | null>;
 }
 
 export interface IImportBatchRepo {

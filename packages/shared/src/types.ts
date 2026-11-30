@@ -6,9 +6,12 @@ export interface User {
   password_hash: string;
   full_name: string;
   role: 'admin' | 'manager';
+  executor_id?: number | null;
   active: boolean;
   created_at: string;
 }
+
+export type SessionUser = Pick<User, 'id' | 'login' | 'full_name' | 'role' | 'executor_id'>;
 
 export interface Executor {
   id: number;
@@ -90,6 +93,7 @@ export interface NaryadWorkItem {
 }
 
 export interface NaryadEvent {
+  actor_name?: string;
   id: number;
   naryad_id: number;
   actor_type: 'user' | 'executor' | 'system';

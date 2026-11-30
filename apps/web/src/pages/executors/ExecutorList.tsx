@@ -5,6 +5,8 @@ import { useToast } from '../../components/Toast.js';
 import { Modal } from '../../components/Modal.js';
 import { Confirm } from '../../components/Confirm.js';
 import { ExecutorForm } from './ExecutorForm.js';
+import { ExecutorAccountForm } from './ExecutorAccountForm.js';
+import { useAuth } from '../../auth.js';
 
 const STATUS_LABELS: Record<string, string> = {
   invited: 'Приглашён',
@@ -16,6 +18,8 @@ const STATUS_LABELS: Record<string, string> = {
 export function ExecutorList() {
   const toast = useToast();
   const qc = useQueryClient();
+  const { user } = useAuth();
+  const [accountExecutor, setAccountExecutor] = useState<{ id: number; full_name: string } | null>(null);
   const [editModal, setEditModal] = useState<any | null>(null);
   const [disableConfirm, setDisableConfirm] = useState<number | null>(null);
   const [inviteUrl, setInviteUrl] = useState<string | null>(null);
@@ -102,6 +106,9 @@ export function ExecutorList() {
                   <td onClick={(e) => e.stopPropagation()}>
                     <div style={{ display: 'flex', gap: 4 }}>
                       <button className="btn btn-sm" onClick={() => setEditModal({ ...ex })}>Ред.</button>
+                      {user?.role === 'admin' && (
+                        <button className="btn btn-sm" onClick={() => setAccountExecutor(ex)}>Создать вход</button>
+                      )}
                       <button className="btn btn-sm" onClick={() => inviteMut.mutate(ex.id)}
                         disabled={inviteMut.isPending}>Пригласить</button>
                       {ex.status === 'active' && (
@@ -127,6 +134,12 @@ export function ExecutorList() {
           isPending={createMut.isPending || updateMut.isPending}
         />
       )}
+
+      {accountExecutor && <ExecutorAccountForm executor={accountExecutor} onClose={() => setAccountExecutor(null)}
+        onCreated={(login) => {
+          setAccountExecutor(null);
+          toast({ title: `Создан аккаунт «${login}»`, type: 'success' });
+        }} />}
 
       {disableConfirm !== null && (
         <Confirm

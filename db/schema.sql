@@ -33,6 +33,11 @@ CREATE TABLE executors (
   INDEX ix_executors_status (status)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+ALTER TABLE users
+  ADD COLUMN executor_id INT UNSIGNED NULL,
+  ADD CONSTRAINT uq_users_executor UNIQUE (executor_id),
+  ADD CONSTRAINT fk_users_executor FOREIGN KEY (executor_id) REFERENCES executors(id);
+
 -- ---------- Клиенты (лёгкий справочник, необязателен для наряда) ----------
 CREATE TABLE clients (
   id                  INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,

@@ -8,6 +8,11 @@ const COOKIE_MAX_AGE = 8 * 60 * 60;
 export interface JwtPayload {
   userId: number;
   role: 'admin' | 'manager';
+  executorId?: number | null;
+}
+
+export function getSession(req: FastifyRequest): JwtPayload {
+  return (req as FastifyRequest & { user: JwtPayload }).user;
 }
 
 export function signToken(payload: JwtPayload): string {

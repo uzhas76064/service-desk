@@ -78,8 +78,8 @@ export async function buildApp(opts?: { repo?: 'memory' | 'mysql' }) {
   });
 
   authRoutes(app, userRepo);
-  naryadRoutes(app, naryadService);
-  executorRoutes(app, executorRepo);
+  naryadRoutes(app, naryadService, userRepo);
+  executorRoutes(app, executorRepo, userRepo);
   workTypeRoutes(app, workTypeRepo);
   templateRoutes(app, templateRepo);
   importRoutes(app, importService, importBatchRepo);

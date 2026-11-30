@@ -5,12 +5,14 @@ import { useToast } from '../../components/Toast.js';
 import { StatusBadge, PriorityBadge } from '../../components/StatusBadge.js';
 import { NaryadInfo } from './NaryadInfo.js';
 import { StatusActions } from './StatusActions.js';
+import { useAuth } from '../../auth.js';
 
 export function NaryadDetail() {
   const { id } = useParams();
   const nav = useNavigate();
   const toast = useToast();
   const qc = useQueryClient();
+  const { user } = useAuth();
 
   const { data: naryad, isLoading, error } = useQuery({
     queryKey: ['naryad', id],
@@ -28,6 +30,21 @@ export function NaryadDetail() {
       toast({ title: 'Статус изменён', type: 'success' });
     },
     onError: (e: Error) => toast({ title: 'Ошибка', message: e.message, type: 'error' }),
+  });
+
+  const claim = useMutation({
+    mutationFn: () => api.naryads.grabSelf(Number(id)),
+    onSuccess: async () => {
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ['naryad', id] }),
+        qc.invalidateQueries({ queryKey: ['naryads'] }),
+      ]);
+      toast({ title: 'Наряд назначен вам', type: 'success' });
+    },
+    onError: async (failure: Error) => {
+      await qc.invalidateQueries({ queryKey: ['naryad', id] });
+      toast({ title: 'Не удалось взять наряд', message: failure.message, type: 'error' });
+    },
   });
 
   if (isLoading) return <div className="loading">Загрузка...</div>;
@@ -52,9 +69,20 @@ export function NaryadDetail() {
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 300px', gap: 12, alignItems: 'start' }}>
-        <NaryadInfo naryad={n} executor={executor} wtMap={wtMap} />
+        <NaryadInfo naryad={n} executor={executor} wtMap={wtMap} actorName={(event) => {
+          if (event.actor_name) return event.actor_name;
+          if (event.actor_type === 'executor') return executorMap.get(event.actor_id!)?.full_name ?? `Исполнитель №${event.actor_id}`;
+          if (event.actor_type === 'user') return event.actor_id === user?.id ? user?.full_name : `Пользователь панели №${event.actor_id}`;
+          return 'Система';
+        }} />
         <div>
-          <StatusActions naryad={n} onStatusChange={(p) => statusMut.mutate(p)} isPending={statusMut.isPending} />
+          {user?.executor_id != null && n.status === 'new' && n.executor_id == null && (
+            <button type="button" className="btn btn-primary" disabled={claim.isPending || statusMut.isPending}
+              onClick={() => claim.mutate()} style={{ marginBottom: 8 }}>
+              Назначить себе
+            </button>
+          )}
+          <StatusActions naryad={n} executorName={executor?.full_name} onStatusChange={(p) => statusMut.mutate(p)} isPending={statusMut.isPending} />
         </div>
       </div>
     </div>

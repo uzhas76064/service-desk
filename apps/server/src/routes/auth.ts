@@ -2,7 +2,13 @@ import type { FastifyInstance } from 'fastify';
 import bcrypt from 'bcrypt';
 import { loginSchema } from '@service-desk/shared';
 import type { IUserRepo } from '../repos/interfaces.js';
-import { signToken, setAuthCookie, clearAuthCookie } from '../auth.js';
+import { getSession, signToken, setAuthCookie, clearAuthCookie } from '../auth.js';
+import type { SessionUser, User } from '@service-desk/shared';
+
+function sessionUser(user: User): SessionUser {
+  const { id, login, full_name, role, executor_id } = user;
+  return { id, login, full_name, role, executor_id: executor_id ?? null };
+}
 
 const LOGIN_ATTEMPTS = new Map<string, { count: number; resetAt: number }>();
 const MAX_ATTEMPTS = 5;
@@ -47,10 +53,10 @@ export function authRoutes(app: FastifyInstance, userRepo: IUserRepo) {
       return reply.status(401).send({ error: 'Неверный логин или пароль' });
     }
 
-    const token = signToken({ userId: user.id, role: user.role });
+    const token = signToken({ userId: user.id, role: user.role, executorId: user.executor_id });
     setAuthCookie(reply, token);
 
-    return { id: user.id, login: user.login, full_name: user.full_name, role: user.role };
+    return sessionUser(user);
   });
 
   app.post('/api/auth/logout', async (_req, reply) => {
@@ -59,9 +65,9 @@ export function authRoutes(app: FastifyInstance, userRepo: IUserRepo) {
   });
 
   app.get('/api/auth/me', async (req) => {
-    const { userId } = (req as any).user;
+    const { userId } = getSession(req);
     const user = await userRepo.getById(userId);
-    if (!user) throw { statusCode: 401, message: 'Пользователь не найден' };
-    return { id: user.id, login: user.login, full_name: user.full_name, role: user.role };
+    if (!user?.active) throw { statusCode: 401, message: 'Пользователь не найден' };
+    return sessionUser(user);
   });
 }
