@@ -17,25 +17,27 @@ describe('bot: executor invite flow', () => {
   it('executor repo has getByInviteToken and activate', async () => {
     const { executorRepo } = app.appContext;
 
-    const invite = await executorRepo.createInvite(1);
+    expect(await executorRepo.createInvite(1)).toBeNull();
+    const invite = await executorRepo.createInvite(6);
     expect(invite.token).toHaveLength(32);
 
     const found = await executorRepo.getByInviteToken(invite.token);
     expect(found).not.toBeNull();
-    expect(found!.id).toBe(1);
+    expect(found!.id).toBe(6);
 
-    const activated = await executorRepo.activate(1, 999999, 'test_user');
+    const activated = await executorRepo.activate(6, 999999, 'test_user', invite.token);
     expect(activated!.telegram_id).toBe(999999);
     expect(activated!.telegram_name).toBe('test_user');
     expect(activated!.status).toBe('pending');
     expect(activated!.invite_token).toBeNull();
+    expect(await executorRepo.activate(6, 999998, 'other', invite.token)).toBeNull();
   });
 
   it('getByTelegramId finds activated executor', async () => {
     const { executorRepo } = app.appContext;
     const found = await executorRepo.getByTelegramId(999999);
     expect(found).not.toBeNull();
-    expect(found!.full_name).toBe('Сергей Иванов');
+    expect(found!.id).toBe(6);
   });
 });
 

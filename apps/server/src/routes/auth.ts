@@ -4,6 +4,10 @@ import { loginSchema } from '@service-desk/shared';
 import type { IUserRepo } from '../repos/interfaces.js';
 import { getSession, signToken, setAuthCookie, clearAuthCookie } from '../auth.js';
 import type { SessionUser, User } from '@service-desk/shared';
+import { randomBytes } from 'node:crypto';
+
+const seedAdminHash = '$2b$10$dgl4k6cittCgr0OYBpb5guc4xLFhTLjBP5GCOSF9qxR2YuFx1FJEW';
+const dummyHash = bcrypt.hashSync(randomBytes(32).toString('hex'), 10);
 
 function sessionUser(user: User): SessionUser {
   const { id, login, full_name, role, executor_id } = user;
@@ -44,12 +48,8 @@ export function authRoutes(app: FastifyInstance, userRepo: IUserRepo) {
     const { login, password } = loginSchema.parse(req.body);
     const user = await userRepo.getByLogin(login);
 
-    if (!user) {
-      return reply.status(401).send({ error: 'Неверный логин или пароль' });
-    }
-
-    const valid = await bcrypt.compare(password, user.password_hash);
-    if (!valid) {
+    const valid = await bcrypt.compare(password, user?.password_hash ?? dummyHash);
+    if (!valid || !user || (process.env.NODE_ENV === 'production' && user.password_hash === seedAdminHash)) {
       return reply.status(401).send({ error: 'Неверный логин или пароль' });
     }
 

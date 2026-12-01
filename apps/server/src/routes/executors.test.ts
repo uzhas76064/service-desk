@@ -76,7 +76,7 @@ describe('PUT /api/executors/:id', () => {
 describe('POST /api/executors/:id/invite', () => {
   it('generates invite token', async () => {
     const res = await app.inject({
-      method: 'POST', url: '/api/executors/1/invite', ...auth(),
+      method: 'POST', url: '/api/executors/6/invite', ...auth(),
       payload: {},
     });
     expect(res.statusCode).toBe(200);

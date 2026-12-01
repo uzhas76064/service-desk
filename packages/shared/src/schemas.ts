@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { NARYAD_STATUSES } from './statuses.js';
+import { isCalendarDate } from './calendar.js';
 
 export const createOrganizationSchema = z.object({
   name: z.string().trim().min(1, 'Укажите название организации').max(255, 'Название должно содержать не более 255 символов'),
@@ -7,7 +9,6 @@ export const createOrganizationSchema = z.object({
 export const createOrganizationAddressSchema = z.object({
   address: z.string().trim().min(1, 'Укажите адрес').max(500, 'Адрес должен содержать не более 500 символов'),
 });
-import { NARYAD_STATUSES } from './statuses.js';
 
 export const naryadStatusSchema = z.enum(NARYAD_STATUSES);
 export const prioritySchema = z.enum(['normal', 'urgent']);
@@ -18,11 +19,14 @@ export const userRoleSchema = z.enum(['admin', 'manager']);
 
 export const workItemSchema = z.object({
   work_type_id: z.number().int().positive(),
-  qty: z.number().int().min(1).default(1),
+  qty: z.number().int().min(1).max(65535).default(1),
 });
 
+const calendarDateSchema = z.string().refine(isCalendarDate, 'Укажите корректную дату в формате ГГГГ-ММ-ДД');
+const queryBoolean = z.union([z.boolean(), z.enum(['true', 'false']).transform((value) => value === 'true')]);
+
 export const createNaryadSchema = z.object({
-  title: z.string().min(1, 'Название обязательно').max(500),
+  title: z.string().trim().min(1, 'Название обязательно').max(500),
   org_name: z.string().max(255).nullish(),
   address: z.string().max(500).nullish(),
   contacts_raw: z.string().nullish(),
@@ -34,8 +38,8 @@ export const createNaryadSchema = z.object({
   is_onsite: z.boolean().default(false),
   in_settlement: z.boolean().default(true),
   executor_id: z.number().int().positive().nullish(),
-  planned_date: z.string().nullish(),
-  planned_time: z.string().nullish(),
+  planned_date: calendarDateSchema.nullish(),
+  planned_time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/, 'Укажите корректное время').nullish(),
   deadline_at: z.string().nullish(),
   kkt_model: z.string().max(100).nullish(),
   kkt_serial: z.string().max(50).nullish(),
@@ -52,9 +56,9 @@ export const changeStatusSchema = z.object({
   status: naryadStatusSchema,
   version: z.number().int().positive(),
   comment: z.string().nullish(),
-  resolution: z.string().nullish(),
-  cancel_reason: z.string().nullish(),
-  hold_reason: z.string().nullish(),
+  resolution: z.string().trim().nullish(),
+  cancel_reason: z.string().trim().max(255).nullish(),
+  hold_reason: z.string().trim().max(255).nullish(),
 });
 
 const sortBySchema = z.enum(['id', 'planned_date', 'status', 'org_name', 'created_at']).default('planned_date');
@@ -63,11 +67,11 @@ const sortDirSchema = z.enum(['asc', 'desc']).default('asc');
 export const listNaryadsSchema = z.object({
   status: naryadStatusSchema.optional(),
   executor_id: z.coerce.number().int().positive().optional(),
-  is_onsite: z.coerce.boolean().optional(),
-  date_from: z.string().optional(),
-  date_to: z.string().optional(),
-  overdue: z.coerce.boolean().optional(),
-  search: z.string().optional(),
+  is_onsite: queryBoolean.optional(),
+  date_from: calendarDateSchema.optional(),
+  date_to: calendarDateSchema.optional(),
+  overdue: queryBoolean.optional(),
+  search: z.string().trim().max(500).optional(),
   sort_by: sortBySchema,
   sort_dir: sortDirSchema,
   page: z.coerce.number().int().min(1).default(1),

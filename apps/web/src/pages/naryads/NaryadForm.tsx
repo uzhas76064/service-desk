@@ -46,7 +46,7 @@ export function NaryadForm() {
   const qc = useQueryClient();
   const { user } = useAuth();
 
-  const { data: existing } = useQuery({
+  const { data: existing, isLoading: loadingExisting, isError: existingError } = useQuery({
     queryKey: ['naryad', id || copyId],
     queryFn: () => api.naryads.get(Number(id || copyId)),
     enabled: !!(id || copyId),
@@ -78,9 +78,9 @@ export function NaryadForm() {
       description: n.description || '',
       is_onsite: !!n.is_onsite,
       in_settlement: n.in_settlement !== false,
-      executor_id: n.executor_id ? String(n.executor_id) : '',
-      planned_date: n.planned_date || '',
-      planned_time: n.planned_time?.slice(0, 5) || '',
+      executor_id: isEdit && n.executor_id ? String(n.executor_id) : '',
+      planned_date: isEdit ? n.planned_date || '' : '',
+      planned_time: isEdit ? n.planned_time?.slice(0, 5) || '' : '',
       kkt_model: n.kkt_model || '',
       kkt_serial: n.kkt_serial || '',
       template_id: '',
@@ -89,7 +89,7 @@ export function NaryadForm() {
         qty: wi.qty,
       })),
     });
-  }, [existing, reset]);
+  }, [existing, isEdit, reset]);
 
   const createMut = useMutation({
     mutationFn: (data: any) => api.naryads.create(data),
@@ -154,6 +154,8 @@ export function NaryadForm() {
   }
 
   const isPending = createMut.isPending || updateMut.isPending;
+  if (loadingExisting) return <p className="loading">Загрузка наряда…</p>;
+  if (existingError) return <p className="error-msg" role="alert">Не удалось загрузить наряд.</p>;
 
   return (
     <div>

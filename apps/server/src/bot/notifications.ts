@@ -1,45 +1,49 @@
 import type { Bot } from 'grammy';
+import type { Pool } from 'mysql2/promise';
+import { calendarDate } from '@service-desk/shared';
 import type { INaryadRepo, IExecutorRepo } from '../repos/interfaces.js';
+import { deliverReminders } from './mysql-outbox.js';
 
-const NOTIFY_DAYS = Number(process.env.NOTIFY_DAYS_BEFORE) || 3;
-const CHECK_INTERVAL_MS = 60 * 60 * 1000;
-
-interface NotificationEntry {
-  naryadId: number;
-  executorId: number;
-  sentAt: number;
-}
+const CHECK_INTERVAL_MS = 60 * 1000;
 
 export class NotificationService {
   private sent = new Map<string, number>();
   private timer: ReturnType<typeof setInterval> | null = null;
+  private active?: Promise<void>;
 
   constructor(
     private bot: Bot,
     private naryadRepo: INaryadRepo,
     private executorRepo: IExecutorRepo,
+    private pool?: Pool,
   ) {}
 
   start() {
-    this.check();
-    this.timer = setInterval(() => this.check(), CHECK_INTERVAL_MS);
+    const tick = () => {
+      if (!this.active) this.active = this.check().finally(() => { this.active = undefined; });
+    };
+    tick();
+    this.timer = setInterval(tick, CHECK_INTERVAL_MS);
   }
 
-  stop() {
+  async stop() {
     if (this.timer) {
       clearInterval(this.timer);
       this.timer = null;
     }
+    await this.active;
   }
 
   private async check() {
     try {
-      const today = new Date();
-      const windowEnd = new Date(today);
-      windowEnd.setDate(windowEnd.getDate() + NOTIFY_DAYS);
-
-      const todayStr = today.toISOString().slice(0, 10);
-      const endStr = windowEnd.toISOString().slice(0, 10);
+      const now = new Date();
+      const days = Number(process.env.NOTIFY_DAYS_BEFORE ?? 3);
+      const todayStr = calendarDate(now);
+      const endStr = calendarDate(now, Number.isInteger(days) && days >= 0 && days <= 365 ? days : 3);
+      if (this.pool) return await deliverReminders(this.pool, this.bot.api, todayStr, endStr);
+      for (const [key, time] of this.sent) {
+        if (time < Date.now() - 7 * 86_400_000) this.sent.delete(key);
+      }
 
       const result = await this.naryadRepo.list({
         date_from: todayStr,
@@ -54,28 +58,28 @@ export class NotificationService {
         if (!naryad.executor_id) continue;
         if (!['assigned', 'accepted'].includes(naryad.status)) continue;
 
-        const key = `${naryad.id}:${naryad.planned_date}`;
+        const key = `${naryad.id}:${naryad.executor_id}:${naryad.planned_date}`;
         if (this.sent.has(key)) continue;
 
         const executor = await this.executorRepo.getById(naryad.executor_id);
-        if (!executor?.telegram_id) continue;
+        if (!executor?.telegram_id || executor.status !== 'active') continue;
 
         const dateStr = naryad.planned_date || 'без даты';
         const text =
-          `📋 Напоминание: наряд #${naryad.id}\n` +
+          `Напоминание. Наряд №${naryad.id}\n` +
           `${naryad.title}\n` +
-          `📅 ${dateStr}` +
-          (naryad.address ? `\n📍 ${naryad.address}` : '');
+          `Дата: ${dateStr}` +
+          (naryad.address ? `\nАдрес: ${naryad.address}` : '');
 
         try {
           await this.bot.api.sendMessage(executor.telegram_id, text);
           this.sent.set(key, Date.now());
         } catch (e) {
-          console.error(`Failed to notify executor ${executor.id} about naryad ${naryad.id}:`, e);
+          console.error('Ошибка отправки напоминания', naryad.id, e instanceof Error ? e.name : 'UNKNOWN_ERROR');
         }
       }
     } catch (e) {
-      console.error('Notification check error:', e);
+      console.error('Ошибка проверки напоминаний', (e as { code?: string })?.code ?? 'UNKNOWN_ERROR');
     }
   }
 }

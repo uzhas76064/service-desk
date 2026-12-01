@@ -69,7 +69,8 @@ async function main() {
 
   const { getPool, closePool } = await import('../apps/server/dist/db.js');
   try {
-    await getPool().query('SELECT 1');
+    const { requireCurrentSchema } = await import('../apps/server/dist/schema-state.js');
+    await requireCurrentSchema(getPool());
     const { buildApp } = await import('../apps/server/dist/app.js');
     const app = await buildApp({ serveWeb: true });
     app.addHook('onClose', closePool);

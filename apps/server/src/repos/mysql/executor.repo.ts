@@ -24,7 +24,7 @@ export class MysqlExecutorRepo implements IExecutorRepo {
 
   async getByInviteToken(token: string): Promise<Executor | null> {
     const [rows] = await this.pool.query<RowDataPacket[]>(
-      'SELECT * FROM executors WHERE invite_token = ? AND invite_expires > NOW()', [token],
+      "SELECT * FROM executors WHERE invite_token = ? AND invite_expires > UTC_TIMESTAMP() AND status = 'invited'", [token],
     );
     return rows.length ? this.map(rows[0]) : null;
   }
@@ -53,24 +53,29 @@ export class MysqlExecutorRepo implements IExecutorRepo {
     return this.getById(id);
   }
 
-  async createInvite(executorId: number): Promise<{ token: string; expires: string }> {
+  async createInvite(executorId: number) {
     const token = crypto.randomBytes(16).toString('hex');
-    const expires = new Date(Date.now() + 7 * 24 * 3600_000).toISOString().slice(0, 19).replace('T', ' ');
+    const expires = new Date(Date.now() + 7 * 24 * 3600_000).toISOString();
     const [result] = await this.pool.query<ResultSetHeader>(
-      "UPDATE executors SET invite_token = ?, invite_expires = ?, status = 'invited' WHERE id = ?",
-      [token, expires, executorId],
+      "UPDATE executors SET invite_token = ?, invite_expires = ?, status = 'invited' WHERE id = ? AND telegram_id IS NULL",
+      [token, expires.slice(0, 19).replace('T', ' '), executorId],
     );
-    if (result.affectedRows === 0) throw new Error('Исполнитель не найден');
+    if (result.affectedRows === 0) return null;
     return { token, expires };
   }
 
-  async activate(id: number, telegramId: number, telegramName: string): Promise<Executor | null> {
-    const [result] = await this.pool.query<ResultSetHeader>(
-      "UPDATE executors SET telegram_id = ?, telegram_name = ?, status = 'pending', invite_token = NULL, invite_expires = NULL WHERE id = ?",
-      [telegramId, telegramName, id],
-    );
-    if (result.affectedRows === 0) return null;
-    return this.getById(id);
+  async activate(id: number, telegramId: number, telegramName: string, token: string): Promise<Executor | null> {
+    try {
+      const [result] = await this.pool.execute<ResultSetHeader>(
+        `UPDATE executors SET telegram_id = ?, telegram_name = ?, status = 'pending', invite_token = NULL, invite_expires = NULL
+         WHERE id = ? AND telegram_id IS NULL AND status = 'invited' AND invite_token = ? AND invite_expires > UTC_TIMESTAMP()`,
+        [telegramId, telegramName, id, token],
+      );
+      return result.affectedRows ? this.getById(id) : null;
+    } catch (error) {
+      if ((error as { code?: string })?.code === 'ER_DUP_ENTRY') return null;
+      throw error;
+    }
   }
 
   async setStatus(id: number, status: Executor['status']): Promise<Executor | null> {

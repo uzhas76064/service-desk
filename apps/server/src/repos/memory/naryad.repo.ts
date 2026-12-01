@@ -2,15 +2,15 @@ import type {
   Naryad, NaryadWithItems, NaryadDetail, NaryadEvent, NaryadWorkItem, NaryadPhoto,
   CreateNaryad, UpdateNaryad, ListNaryadsFilter, NaryadStatus, WorkItemInput, PaginatedResult,
 } from '@service-desk/shared';
-import { canTransition, needsExecutor, normalizePhone } from '@service-desk/shared';
+import { calendarDate, canTransition, needsExecutor, normalizePhone } from '@service-desk/shared';
 import type { INaryadRepo, Actor } from '../interfaces.js';
-import { VersionConflictError, InvalidTransitionError } from '../errors.js';
+import { VersionConflictError, InvalidTransitionError, NaryadInputError, NaryadNotFoundError } from '../errors.js';
 import * as fix from '../fixtures.js';
 
 export { VersionConflictError, InvalidTransitionError };
 
 export class MemoryNaryadRepo implements INaryadRepo {
-  private naryads: Naryad[] = [...fix.naryads];
+  private naryads: Naryad[] = fix.naryads.map((row) => ({ ...row }));
   private workItems: NaryadWorkItem[] = [...fix.naryadWorkItems];
   private events: NaryadEvent[] = [...fix.naryadEvents];
   private photos: NaryadPhoto[] = [];
@@ -28,7 +28,7 @@ export class MemoryNaryadRepo implements INaryadRepo {
     if (filter.date_from) rows = rows.filter((r) => r.planned_date && r.planned_date >= filter.date_from!);
     if (filter.date_to) rows = rows.filter((r) => r.planned_date && r.planned_date <= filter.date_to!);
     if (filter.overdue) {
-      const today = new Date().toISOString().slice(0, 10);
+      const today = calendarDate();
       rows = rows.filter((r) =>
         r.planned_date && r.planned_date < today && !['done', 'cancelled'].includes(r.status),
       );
@@ -69,7 +69,7 @@ export class MemoryNaryadRepo implements INaryadRepo {
     };
   }
 
-  async create(data: CreateNaryad, actor: Actor): Promise<NaryadDetail> {
+  async create(data: CreateNaryad, actor: Actor, _portalKey?: string, importBatchId?: number): Promise<NaryadDetail> {
     const now = new Date().toISOString();
     const phone = normalizePhone(data.phone) ?? normalizePhone(data.contacts_raw);
     const status: NaryadStatus = data.executor_id ? 'assigned' : 'new';
@@ -101,8 +101,8 @@ export class MemoryNaryadRepo implements INaryadRepo {
       price: null,
       cancel_reason: null,
       hold_reason: null,
-      source: 'manual',
-      import_batch_id: null,
+      source: importBatchId ? 'import' : 'manual',
+      import_batch_id: importBatchId ?? null,
       template_id: data.template_id ?? null,
       version: 1,
       created_by: actor.id,
@@ -133,8 +133,12 @@ export class MemoryNaryadRepo implements INaryadRepo {
 
   async update(id: number, data: UpdateNaryad, actor: Actor): Promise<NaryadDetail> {
     const n = this.naryads.find((r) => r.id === id);
-    if (!n) throw new Error('Наряд не найден');
+    if (!n) throw new NaryadNotFoundError();
     if (n.version !== data.version) throw new VersionConflictError();
+    if (n.executor_id != null && data.executor_id === null && needsExecutor(n.status) && n.status !== 'assigned') {
+      throw new NaryadInputError('Нельзя снять исполнителя с наряда в этом статусе');
+    }
+    if (data.phone !== undefined) data = { ...data, phone: normalizePhone(data.phone) };
 
     const changes: Record<string, { old: unknown; new: unknown }> = {};
     const fields = [
@@ -157,8 +161,6 @@ export class MemoryNaryadRepo implements INaryadRepo {
       n.description = data.description ?? null;
     }
 
-    if (data.phone) n.phone = normalizePhone(data.phone) ?? n.phone;
-
     if (data.executor_id && n.status === 'new') {
       changes['status'] = { old: 'new', new: 'assigned' };
       n.status = 'assigned';
@@ -168,14 +170,19 @@ export class MemoryNaryadRepo implements INaryadRepo {
       n.status = 'new';
     }
 
-    n.version++;
-    n.updated_at = new Date().toISOString();
-
     if (data.work_items) {
-      await this.setWorkItems(id, data.work_items);
+      const old = this.workItems.filter((item) => item.naryad_id === id)
+        .map(({ work_type_id, qty }) => ({ work_type_id, qty }));
+      if (old.length !== data.work_items.length || old.some((item, index) =>
+        item.work_type_id !== data.work_items![index].work_type_id || item.qty !== data.work_items![index].qty)) {
+        await this.setWorkItems(id, data.work_items);
+        changes.work_items = { old, new: data.work_items };
+      }
     }
 
     if (Object.keys(changes).length) {
+      n.version++;
+      n.updated_at = new Date().toISOString();
       await this.addEvent({
         naryad_id: id,
         actor_type: actor.type,
@@ -199,24 +206,25 @@ export class MemoryNaryadRepo implements INaryadRepo {
     actor: Actor,
   ): Promise<NaryadDetail> {
     const n = this.naryads.find((r) => r.id === id);
-    if (!n) throw new Error('Наряд не найден');
+    if (!n) throw new NaryadNotFoundError();
     if (n.version !== version) throw new VersionConflictError();
     if (!canTransition(n.status, status)) {
       throw new InvalidTransitionError(n.status, status);
     }
 
     if (actor.type === 'executor' && (n.executor_id !== actor.id || n.status === 'done')) {
-      throw new Error('Действие недоступно исполнителю');
+      throw new NaryadInputError('Действие недоступно исполнителю');
     }
     if (needsExecutor(status) && n.executor_id == null) {
-      throw new Error('Сначала назначьте исполнителя');
+      throw new NaryadInputError('Сначала назначьте исполнителя');
     }
 
-    if (status === 'done' && !extra.resolution) throw new Error('Поле «что сделано» обязательно');
-    if (status === 'cancelled' && !extra.cancel_reason) throw new Error('Причина отмены обязательна');
-    if (status === 'on_hold' && !extra.hold_reason) throw new Error('Причина откладывания обязательна');
+    if (status === 'done' && !extra.resolution?.trim()) throw new NaryadInputError('Поле «что сделано» обязательно');
+    if (status === 'cancelled' && !extra.cancel_reason?.trim()) throw new NaryadInputError('Причина отмены обязательна');
+    if (status === 'on_hold' && !extra.hold_reason?.trim()) throw new NaryadInputError('Причина откладывания обязательна');
 
     const fromStatus = n.status;
+    if (fromStatus === 'done') n.done_at = null;
     n.status = status;
     if (status === 'new') n.executor_id = null;
     n.version++;

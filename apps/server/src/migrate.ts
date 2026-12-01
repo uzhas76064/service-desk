@@ -1,62 +1,49 @@
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import mysql from 'mysql2/promise';
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const MIGRATIONS_DIR = path.resolve(__dirname, '../../../db/migrations');
-
-async function getConnection() {
-  return mysql.createConnection({
-    host: process.env.DB_HOST || 'localhost',
-    port: Number(process.env.DB_PORT) || 3306,
-    user: process.env.DB_USER || 'servicedesk',
-    password: process.env.DB_PASSWORD || 'servicedesk',
-    database: process.env.DB_NAME || 'servicedesk',
-    multipleStatements: true,
-  });
-}
+import { migrationsDirectory, pendingMigrations } from './schema-state.js';
 
 async function run() {
-  const conn = await getConnection();
-
-  await conn.execute(`
-    CREATE TABLE IF NOT EXISTS schema_migrations (
-      version VARCHAR(255) NOT NULL PRIMARY KEY,
-      applied_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
-  `);
-
-  const [applied] = await conn.query<mysql.RowDataPacket[]>(
-    'SELECT version FROM schema_migrations ORDER BY version',
-  );
-  const appliedSet = new Set(applied.map((r) => r.version));
-
-  const files = fs
-    .readdirSync(MIGRATIONS_DIR)
-    .filter((f) => f.endsWith('.sql'))
-    .sort();
-
-  let count = 0;
-  for (const file of files) {
-    if (appliedSet.has(file)) continue;
-    const sql = fs.readFileSync(path.join(MIGRATIONS_DIR, file), 'utf8');
-    console.log(`Applying ${file}...`);
-    await conn.query(sql);
-    await conn.execute('INSERT INTO schema_migrations (version) VALUES (?)', [file]);
-    count++;
+  if (!process.env.DB_HOST || !process.env.DB_NAME || !process.env.DB_USER) {
+    throw new Error('Перед миграцией задайте DB_HOST, DB_NAME и DB_USER для нужной базы');
   }
-
-  if (count === 0) {
-    console.log('No new migrations.');
-  } else {
-    console.log(`Applied ${count} migration(s).`);
+  const conn = await mysql.createConnection({
+    host: process.env.DB_HOST,
+    port: Number(process.env.DB_PORT) || 3306,
+    user: process.env.DB_USER,
+    password: process.env.DB_PASSWORD,
+    database: process.env.DB_NAME,
+    multipleStatements: true,
+  });
+  let applying: string | undefined;
+  try {
+    const [[lock]] = await conn.query<mysql.RowDataPacket[]>(
+      "SELECT GET_LOCK(CONCAT('desk.migrate.', LEFT(SHA2(DATABASE(), 256), 40)), 10) AS acquired",
+    );
+    if (lock.acquired !== 1) throw new Error('Уже выполняется другой запуск миграций');
+    await conn.execute(`
+      CREATE TABLE IF NOT EXISTS schema_migrations (
+        version VARCHAR(255) NOT NULL PRIMARY KEY,
+        applied_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    `);
+    const pending = await pendingMigrations(conn);
+    for (const file of pending) {
+      applying = file;
+      console.log(`Применяется ${file}...`);
+      await conn.query(readFileSync(join(migrationsDirectory, file), 'utf8'));
+      await conn.execute('INSERT INTO schema_migrations (version) VALUES (?)', [file]);
+    }
+    console.log(pending.length ? `Применено миграций: ${pending.length}.` : 'Новых миграций нет.');
+  } catch (error) {
+    if (!applying) throw error;
+    throw new Error(`Сбой миграции ${applying} (${(error as { code?: string })?.code ?? 'ERROR'}). Проверьте частично применённые изменения перед повтором.`);
+  } finally {
+    await conn.end();
   }
-
-  await conn.end();
 }
 
-run().catch((err) => {
-  console.error('Migration failed:', err);
-  process.exit(1);
+run().catch((error) => {
+  console.error('Миграция остановлена.', error.code ?? error.message);
+  process.exitCode = 1;
 });

@@ -15,7 +15,7 @@ export interface Actor {
 export interface INaryadRepo {
   list(filter: ListNaryadsFilter): Promise<PaginatedResult<NaryadWithItems>>;
   getById(id: number): Promise<NaryadDetail | null>;
-  create(data: CreateNaryad, actor: Actor, portalKey?: string): Promise<NaryadDetail>;
+  create(data: CreateNaryad, actor: Actor, portalKey?: string, importBatchId?: number): Promise<NaryadDetail>;
   update(id: number, data: UpdateNaryad, actor: Actor): Promise<NaryadDetail>;
   changeStatus(id: number, status: NaryadStatus, version: number, extra: {
     comment?: string | null;
@@ -36,8 +36,8 @@ export interface IExecutorRepo {
   getByInviteToken(token: string): Promise<Executor | null>;
   create(data: CreateExecutor): Promise<Executor>;
   update(id: number, data: UpdateExecutor): Promise<Executor | null>;
-  createInvite(executorId: number): Promise<{ token: string; expires: string }>;
-  activate(id: number, telegramId: number, telegramName: string): Promise<Executor | null>;
+  createInvite(executorId: number): Promise<{ token: string; expires: string } | null>;
+  activate(id: number, telegramId: number, telegramName: string, token: string): Promise<Executor | null>;
   setStatus(id: number, status: Executor['status']): Promise<Executor | null>;
 }
 

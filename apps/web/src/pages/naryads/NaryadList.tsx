@@ -55,8 +55,9 @@ export function NaryadList() {
     }
   }
 
-  const today = new Date().toISOString().slice(0, 10);
-  const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+  const now = new Date();
+  const today = calendarDate(now);
+  const tomorrow = calendarDate(now, 1);
 
   function groupLabel(date: string | null): string {
     if (!date) return 'Без даты';
@@ -128,3 +129,4 @@ export function NaryadList() {
     </div>
   );
 }
+import { calendarDate } from '@service-desk/shared';

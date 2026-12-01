@@ -18,8 +18,10 @@ import { templateRoutes } from './routes/templates.js';
 import { authRoutes } from './routes/auth.js';
 import { importRoutes } from './routes/import.js';
 import { ImportService } from './services/import.service.js';
+import { MysqlImportBatchRepo } from './repos/mysql/import-batch.repo.js';
 import { getPool } from './db.js';
-import { requireAuth } from './auth.js';
+import { requireAuth, requireProductionSecret } from './auth.js';
+import { NaryadInputError, NaryadNotFoundError, VersionConflictError, InvalidTransitionError } from './repos/errors.js';
 import type { IUserRepo, IExecutorRepo, INaryadRepo, IWorkTypeRepo } from './repos/interfaces.js';
 
 export interface AppContext {
@@ -36,10 +38,11 @@ declare module 'fastify' {
 }
 
 export async function buildApp(opts?: { repo?: 'memory' | 'mysql'; portalWorker?: boolean; serveWeb?: boolean }) {
+  requireProductionSecret();
   const repoMode = opts?.repo ?? (process.env.REPO === 'memory' ? 'memory' : process.env.DB_HOST ? 'mysql' : 'memory');
   const app = Fastify({ logger: false });
 
-  await app.register(cors, { origin: process.env.PORTAL_ADAPTER ? (process.env.PORTAL_ORIGIN || false) : true, credentials: true });
+  await app.register(cors, { origin: process.env.PORTAL_ORIGIN || false, credentials: true });
   await app.register(cookie);
 
   app.setErrorHandler((error, _req, reply) => {
@@ -47,10 +50,22 @@ export async function buildApp(opts?: { repo?: 'memory' | 'mysql'; portalWorker?
       const messages = error.errors.map((e) => e.message).join('; ');
       return reply.status(400).send({ error: messages });
     }
-    if ((error as any).statusCode === 401) {
-      return reply.status(401).send({ error: (error as Error).message || 'Не авторизован' });
+    if (error instanceof NaryadInputError) return reply.status(400).send({ error: error.message });
+    if (error instanceof NaryadNotFoundError) return reply.status(404).send({ error: error.message });
+    if (error instanceof VersionConflictError) return reply.status(409).send({ error: error.message });
+    if (error instanceof InvalidTransitionError) return reply.status(422).send({ error: error.message });
+    if ((error as { code?: string })?.code === 'ER_NO_REFERENCED_ROW_2') {
+      return reply.status(422).send({ error: 'Одна из связанных записей отсутствует. Обновите страницу.' });
     }
-    console.error(error);
+    const status = (error as { statusCode?: number })?.statusCode;
+    if (status && status >= 400 && status < 500) {
+      const messages: Record<number, string> = { 400: 'Некорректный запрос', 401: 'Не авторизован',
+        403: 'Доступ запрещён', 404: 'Не найдено', 413: 'Файл превышает допустимый размер',
+        415: 'Неподдерживаемый формат запроса' };
+      return reply.status(status).send({ error: messages[status] ?? 'Запрос отклонён' });
+    }
+    console.error('Ошибка обработки запроса', _req.method, _req.routeOptions.url,
+      (error as { code?: string })?.code ?? 'INTERNAL_ERROR');
     reply.status(500).send({ error: 'Внутренняя ошибка сервера' });
   });
 
@@ -63,7 +78,7 @@ export async function buildApp(opts?: { repo?: 'memory' | 'mysql'; portalWorker?
     workTypeRepo = new MysqlWorkTypeRepo(pool);
     templateRepo = new MysqlTemplateRepo(pool);
     userRepo = new MysqlUserRepo(pool);
-    importBatchRepo = new MemoryImportBatchRepo();
+    importBatchRepo = new MysqlImportBatchRepo(pool);
   } else {
     naryadRepo = new MemoryNaryadRepo();
     executorRepo = new MemoryExecutorRepo();
@@ -77,15 +92,15 @@ export async function buildApp(opts?: { repo?: 'memory' | 'mysql'; portalWorker?
   const importService = new ImportService(importBatchRepo, naryadRepo);
 
   const PUBLIC_PATHS = new Set(['/api/auth/login', '/api/auth/logout', '/api/health']);
-  app.addHook('preHandler', (req, reply, done) => {
+  app.addHook('preHandler', async (req, reply) => {
     const path = req.url.split('?')[0];
-    if (req.routeOptions.config.portal || PUBLIC_PATHS.has(path) || !path.startsWith('/api/')) return done();
-    requireAuth(req, reply, done);
+    if (req.routeOptions.config.portal || PUBLIC_PATHS.has(path) || !path.startsWith('/api/')) return;
+    return requireAuth(req, reply, userRepo);
   });
 
   authRoutes(app, userRepo);
   naryadRoutes(app, naryadService, userRepo);
-  organizationRoutes(app, repoMode === 'mysql' ? new MysqlOrganizationRepo(getPool()) : new MemoryOrganizationRepo(), userRepo);
+  organizationRoutes(app, repoMode === 'mysql' ? new MysqlOrganizationRepo(getPool()) : new MemoryOrganizationRepo());
   executorRoutes(app, executorRepo, userRepo);
   workTypeRoutes(app, workTypeRepo);
   templateRoutes(app, templateRepo);

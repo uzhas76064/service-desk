@@ -14,6 +14,7 @@ export function getPool(): mysql.Pool {
       connectionLimit: 10,
       charset: 'utf8mb4',
       timezone: '+00:00',
+      dateStrings: ['DATE'],
     });
   }
   return pool;

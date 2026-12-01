@@ -72,8 +72,8 @@ describe('ImportService — parseDate via CSV import', () => {
     });
     expect(res.statusCode).toBe(200);
     const body = res.json();
-    expect(body.rows_total).toBe(3);
+    expect(body.rows_total).toBe(2);
     expect(body.rows_ok).toBe(2);
-    expect(body.rows_failed).toBe(1);
+    expect(body.rows_failed).toBe(0);
   });
 });

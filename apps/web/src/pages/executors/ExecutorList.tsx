@@ -43,7 +43,8 @@ export function ExecutorList() {
   const inviteMut = useMutation({
     mutationFn: (id: number) => api.executors.invite(id),
     onSuccess: (res) => {
-      setInviteUrl(res.invite_url || res.invite_token);
+      setInviteUrl(res.invite_url || `/start ${res.token}`);
+      void qc.invalidateQueries({ queryKey: ['executors'] });
       toast({ title: 'Приглашение создано', type: 'success' });
     },
     onError: (e: Error) => toast({ title: 'Ошибка', message: e.message, type: 'error' }),
@@ -104,20 +105,22 @@ export function ExecutorList() {
                       {STATUS_LABELS[ex.status] || ex.status}
                     </span>
                   </td>
-                  <td>{ex.telegram_id ? `@${ex.telegram_username || ex.telegram_id}` : '—'}</td>
+                  <td>{ex.telegram_id ? (ex.telegram_name ? `@${ex.telegram_name}` : ex.telegram_id) : '—'}</td>
                   {canManage && <td>
                     <div style={{ display: 'flex', gap: 4 }}>
                       <button className="btn btn-sm" onClick={() => setEditModal({ ...ex })}>Ред.</button>
                       {ex.has_web_account ? <span>Вход выдан</span> : (
                         <button className="btn btn-sm" onClick={() => setAccountExecutor(ex)}>Создать вход</button>
                       )}
-                      <button className="btn btn-sm" onClick={() => inviteMut.mutate(ex.id)}
-                        disabled={inviteMut.isPending}>Пригласить</button>
+                      {!ex.telegram_id && <button className="btn btn-sm" onClick={() => inviteMut.mutate(ex.id)}
+                        disabled={inviteMut.isPending}>Пригласить</button>}
                       {ex.status === 'active' && (
                         <button className="btn btn-sm btn-danger" onClick={() => setDisableConfirm(ex.id)}>Откл.</button>
                       )}
-                      {ex.status === 'disabled' && (
-                        <button className="btn btn-sm" onClick={() => statusMut.mutate({ id: ex.id, status: 'active' })}>Вкл.</button>
+                      {(ex.status === 'disabled' || ex.status === 'pending') && (
+                        <button className="btn btn-sm" onClick={() => statusMut.mutate({ id: ex.id, status: 'active' })}>
+                          {ex.status === 'pending' ? 'Подтвердить' : 'Вкл.'}
+                        </button>
                       )}
                     </div>
                   </td>}
@@ -159,11 +162,12 @@ export function ExecutorList() {
       )}
 
       {inviteUrl && (
-        <Modal title="Ссылка-приглашение" onClose={() => setInviteUrl(null)} footer={
+        <Modal title="Приглашение в Telegram" onClose={() => setInviteUrl(null)} footer={
           <button className="btn btn-primary" onClick={() => { navigator.clipboard.writeText(inviteUrl); toast({ title: 'Скопировано', type: 'success' }); }}>
             Копировать
           </button>
         }>
+          {inviteUrl.startsWith('/start ') && <p>Попросите исполнителя отправить эту команду боту в личном чате.</p>}
           <div style={{ wordBreak: 'break-all', fontFamily: 'monospace', fontSize: 13, padding: 8, background: '#f5e6d3', borderRadius: 4 }}>
             {inviteUrl}
           </div>

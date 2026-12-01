@@ -3,7 +3,6 @@ import {
   createNaryadSchema, updateNaryadSchema, changeStatusSchema, listNaryadsSchema, grabNaryadSchema,
 } from '@service-desk/shared';
 import type { NaryadService } from '../services/naryad.service.js';
-import { VersionConflictError, InvalidTransitionError } from '../repos/errors.js';
 import { getSession } from '../auth.js';
 import type { IUserRepo } from '../repos/interfaces.js';
 
@@ -43,26 +42,14 @@ export function naryadRoutes(app: FastifyInstance, service: NaryadService, users
     return reply.status(201).send(result);
   });
 
-  app.put<{ Params: { id: string } }>('/api/naryads/:id', async (req, reply) => {
+  app.put<{ Params: { id: string } }>('/api/naryads/:id', async (req) => {
     const data = updateNaryadSchema.parse(req.body);
-    try {
-      return await service.update(Number(req.params.id), data, getActor(req));
-    } catch (e) {
-      if (e instanceof VersionConflictError) return reply.status(409).send({ error: e.message });
-      throw e;
-    }
+    return service.update(Number(req.params.id), data, getActor(req));
   });
 
-  app.post<{ Params: { id: string } }>('/api/naryads/:id/status', async (req, reply) => {
+  app.post<{ Params: { id: string } }>('/api/naryads/:id/status', async (req) => {
     const data = changeStatusSchema.parse(req.body);
-    try {
-      return await service.changeStatus(Number(req.params.id), data, getActor(req));
-    } catch (e) {
-      if (e instanceof VersionConflictError) return reply.status(409).send({ error: e.message });
-      if (e instanceof InvalidTransitionError) return reply.status(422).send({ error: e.message });
-      if (e instanceof Error) return reply.status(400).send({ error: e.message });
-      throw e;
-    }
+    return service.changeStatus(Number(req.params.id), data, getActor(req));
   });
 
   app.post<{ Params: { id: string } }>('/api/naryads/:id/grab-self', async (req, reply) => {

@@ -14,16 +14,18 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { calendarDate, extractPhones } from '@service-desk/shared';
 
 const [, , inDir, outDirArg] = process.argv;
 if (!inDir) {
   console.error('Использование: node tools/migrate-access.mjs <папка_с_выгрузками> [папка_результата]');
   process.exit(1);
 }
-const outDir = outDirArg || path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'out');
+const outDir = outDirArg || fileURLToPath(new URL('../out/', import.meta.url));
 fs.mkdirSync(outDir, { recursive: true });
 
-const TODAY = new Date().toISOString().slice(0, 10);
+const TODAY = calendarDate();
 
 // ---------- разбор INSERT ----------
 function parseInserts(text) {
@@ -45,7 +47,7 @@ function parseInserts(text) {
         if (text[i] === "'") {
           i++;
           let s = '';
-          for (;;) {
+          for (; i < text.length;) {
             if (text[i] === "'") {
               if (text[i + 1] === "'") { s += "'"; i += 2; continue; }
               i++;
@@ -53,10 +55,12 @@ function parseInserts(text) {
             }
             s += text[i++];
           }
+          if (i >= text.length) throw new Error('Незакрытое значение SQL в позиции ' + i);
           val = s;
         } else {
           let j = i;
-          while (text[j] !== ',' && text[j] !== ')') j++;
+          while (j < text.length && text[j] !== ',' && text[j] !== ')') j++;
+          if (j === text.length) throw new Error('Незавершённая строка SQL в позиции ' + i);
           const tok = text.slice(i, j).trim();
           i = j;
           val = tok === 'NULL' ? null : tok === 'true' ? true : tok === 'false' ? false : Number(tok);
@@ -65,7 +69,7 @@ function parseInserts(text) {
         while (/\s/.test(text[i])) i++;
         if (text[i] === ',') { i++; continue; }
         if (text[i] === ')') { i++; break; }
-        throw new Error('Неожиданный символ в позиции ' + i + ': ' + text.slice(i, i + 30));
+        throw new Error('Неожиданный символ в позиции ' + i);
       }
       rows.push(Object.fromEntries(cols.map((c, k) => [c, row[k]])));
       while (/\s/.test(text[i])) i++;
@@ -107,19 +111,8 @@ const q = (v) => (v === null || v === undefined || v === '' ? 'NULL'
   : "'" + String(v).replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\r/g, '') + "'");
 const squeeze = (s) => (s ?? '').replace(/\s+/g, ' ').trim();
 
-function phones(raw) {
-  if (!raw) return [];
-  const out = [];
-  const re = /(?:\+?[78][\s\-]*)?\(?\d{3}\)?[\s\-]*\d{3}[\s\-]*\d{2}[\s\-]*\d{2}/g;
-  for (const m of raw.matchAll(re)) {
-    let d = m[0].replace(/\D/g, '');
-    if (d.length === 11 && (d[0] === '7' || d[0] === '8')) d = d.slice(1);
-    if (d.length !== 10) continue;
-    const p = '+7' + d;
-    if (!out.includes(p)) out.push(p);
-  }
-  return out;
-}
+const phones = (raw) => extractPhones(raw == null ? null : String(raw));
+const writeSql = (file, sql) => fs.writeFileSync(path.join(outDir, file), 'SET NAMES utf8mb4;\n' + sql);
 
 // Маскирование секретов в заметках.
 function maskNotes(text) {
@@ -154,7 +147,7 @@ for (const id of [...execIds].sort((a, b) => a - b)) {
   const phone = e ? phones(e['МобТелефон'])[0] : null;
   sql1 += `INSERT INTO executors (legacy_id, full_name, phone, status) VALUES (${id}, ${q(name)}, ${q(phone)}, 'disabled');\n`;
 }
-fs.writeFileSync(path.join(outDir, '01_executors.sql'), sql1);
+writeSql('01_executors.sql', sql1);
 
 // ---------- 02 наряды ----------
 const review = [['legacy_id', 'флаги', 'дата', 'выполнено', 'место']];
@@ -191,7 +184,7 @@ const cols2 = 'legacy_id, title, contacts_raw, phone, phone_extra, description, 
 for (let i = 0; i < rows.length; i += 50) {
   sql2 += `INSERT INTO naryads (${cols2}) VALUES\n${rows.slice(i, i + 50).join(',\n')};\n`;
 }
-fs.writeFileSync(path.join(outDir, '02_naryads.sql'), sql2);
+writeSql('02_naryads.sql', sql2);
 
 // ---------- 03 виды работ в нарядах ----------
 const uniq = [...new Map(items.map((x) => [x.join(':'), x])).values()].filter(([u]) => orders.has(u));
@@ -205,7 +198,7 @@ sql3 += 'INSERT INTO naryad_work_items (naryad_id, work_type_id, coefficient)\n'
   'JOIN naryads n ON n.legacy_id = t.naryad_legacy\nJOIN work_types w ON w.legacy_id = t.work_legacy;\n' +
   '-- Проверка: коды видов работ без соответствия (должно быть пусто)\n' +
   'SELECT DISTINCT t.work_legacy FROM tmp_work t LEFT JOIN work_types w ON w.legacy_id = t.work_legacy WHERE w.id IS NULL;\n';
-fs.writeFileSync(path.join(outDir, '03_work_items.sql'), sql3);
+writeSql('03_work_items.sql', sql3);
 
 // ---------- 04 привязка видов работ ----------
 let sql4;
@@ -222,10 +215,14 @@ if (kinds.size) {
     `-- Коды, использованные в нарядах: ${used.join(', ')}\n` +
     '-- Шаблон: UPDATE work_types SET legacy_id = <код> WHERE name = \'<имя>\';\n';
 }
-fs.writeFileSync(path.join(outDir, '04_work_types_legacy.sql'), sql4);
+writeSql('04_work_types_legacy.sql', sql4);
 
 // ---------- review ----------
-const csv = review.map((r) => r.map((c) => `"${String(c ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
+const csv = review.map((row) => row.map((cell) => {
+  const text = String(cell ?? '');
+  const safe = /^[\s]*[=+@-]/.test(text) ? "'" + text : text;
+  return `"${safe.replace(/"/g, '""')}"`;
+}).join(',')).join('\n');
 fs.writeFileSync(path.join(outDir, 'review.csv'), '﻿' + csv + '\n');
 
 console.log(`Наряды: ${stat.total} (выполнено ${stat.done}, открыто ${stat.open})`);

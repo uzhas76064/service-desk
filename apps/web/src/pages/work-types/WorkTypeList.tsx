@@ -3,10 +3,12 @@ import { useState } from 'react';
 import { api } from '../../api.js';
 import { useToast } from '../../components/Toast.js';
 import { Modal } from '../../components/Modal.js';
+import { useAuth } from '../../auth.js';
 
 export function WorkTypeList() {
   const toast = useToast();
   const qc = useQueryClient();
+  const canManage = useAuth().user?.role === 'admin';
   const [editModal, setEditModal] = useState<any | null>(null);
 
   const { data: workTypes, isLoading } = useQuery({ queryKey: ['work-types'], queryFn: api.workTypes.list });
@@ -27,7 +29,7 @@ export function WorkTypeList() {
     if (!editModal) return;
     const data = {
       name: editModal.name,
-      coefficient: Number(editModal.coefficient) || 1,
+      coefficient: editModal.coefficient === '' ? 1 : Number(editModal.coefficient),
       sort: Number(editModal.sort) || 0,
       active: editModal.active !== false,
     };
@@ -40,9 +42,9 @@ export function WorkTypeList() {
       <div className="toolbar">
         <h2 style={{ margin: 0, color: 'var(--st)' }}>Виды работ</h2>
         <div style={{ flex: 1 }} />
-        <button className="btn btn-primary" onClick={() => setEditModal({ name: '', coefficient: 1, sort: 0, active: true })}>
+        {canManage && <button className="btn btn-primary" onClick={() => setEditModal({ name: '', coefficient: 1, sort: 0, active: true })}>
           + Добавить
-        </button>
+        </button>}
       </div>
 
       {isLoading && <div className="loading">Загрузка...</div>}
@@ -69,7 +71,7 @@ export function WorkTypeList() {
                   <td>{wt.sort}</td>
                   <td>{wt.active ? 'Да' : 'Нет'}</td>
                   <td>
-                    <button className="btn btn-sm" onClick={() => setEditModal({ ...wt })}>Ред.</button>
+                    {canManage && <button className="btn btn-sm" onClick={() => setEditModal({ ...wt })}>Ред.</button>}
                   </td>
                 </tr>
               ))}

@@ -3,9 +3,9 @@ import type {
   Naryad, NaryadWithItems, NaryadDetail, NaryadEvent, NaryadWorkItem, NaryadPhoto,
   CreateNaryad, UpdateNaryad, ListNaryadsFilter, NaryadStatus, WorkItemInput, PaginatedResult,
 } from '@service-desk/shared';
-import { canTransition, needsExecutor, normalizePhone } from '@service-desk/shared';
+import { calendarDate, canTransition, needsExecutor, normalizePhone } from '@service-desk/shared';
 import type { INaryadRepo, Actor } from '../interfaces.js';
-import { VersionConflictError, InvalidTransitionError } from '../errors.js';
+import { VersionConflictError, InvalidTransitionError, NaryadInputError, NaryadNotFoundError } from '../errors.js';
 
 export class MysqlNaryadRepo implements INaryadRepo {
   constructor(private pool: Pool) {}
@@ -20,11 +20,22 @@ export class MysqlNaryadRepo implements INaryadRepo {
     if (filter.date_from) { where.push('n.planned_date >= ?'); params.push(filter.date_from); }
     if (filter.date_to) { where.push('n.planned_date <= ?'); params.push(filter.date_to); }
     if (filter.overdue) {
-      where.push("n.planned_date < CURDATE() AND n.status NOT IN ('done','cancelled')");
+      where.push("n.planned_date < ? AND n.status NOT IN ('done','cancelled')");
+      params.push(calendarDate());
     }
     if (filter.search) {
-      where.push("MATCH(n.title, n.org_name, n.address, n.contacts_raw, n.description, n.resolution) AGAINST(? IN BOOLEAN MODE)");
-      params.push(filter.search + '*');
+      const phone = /^[+\d().\s-]+$/.test(filter.search) ? filter.search.replace(/\D/g, '') : '';
+      const words = filter.search.match(/[\p{L}\p{N}]+/gu);
+      if (phone.length >= 3) {
+        const digits = phone.length === 11 && phone.startsWith('8') ? '7' + phone.slice(1) : phone;
+        where.push("(n.phone LIKE ? OR n.phone_extra LIKE ? OR n.title LIKE ?)");
+        params.push('%' + digits + '%', '%' + digits + '%', '%' + filter.search + '%');
+      } else if (words) {
+        where.push("MATCH(n.title, n.org_name, n.address, n.contacts_raw, n.description, n.resolution) AGAINST(? IN BOOLEAN MODE)");
+        params.push(words.map((word) => '+' + word + '*').join(' '));
+      } else {
+        where.push('1=0');
+      }
     }
 
     const whereClause = where.join(' AND ');
@@ -56,18 +67,18 @@ export class MysqlNaryadRepo implements INaryadRepo {
     return { data, total, page: filter.page, per_page: filter.per_page };
   }
 
-  async getById(id: number): Promise<NaryadDetail | null> {
-    const [rows] = await this.pool.query<RowDataPacket[]>('SELECT * FROM naryads WHERE id = ?', [id]);
+  async getById(id: number, db: Pool | PoolConnection = this.pool): Promise<NaryadDetail | null> {
+    const [rows] = await db.query<RowDataPacket[]>('SELECT * FROM naryads WHERE id = ?', [id]);
     if (!rows.length) return null;
     const n = this.mapNaryad(rows[0]);
 
-    const [items] = await this.pool.query<RowDataPacket[]>(
+    const [items] = await db.query<RowDataPacket[]>(
       'SELECT * FROM naryad_work_items WHERE naryad_id = ? ORDER BY id', [id],
     );
-    const [events] = await this.pool.query<RowDataPacket[]>(
+    const [events] = await db.query<RowDataPacket[]>(
       'SELECT * FROM naryad_events WHERE naryad_id = ? ORDER BY id', [id],
     );
-    const [photos] = await this.pool.query<RowDataPacket[]>(
+    const [photos] = await db.query<RowDataPacket[]>(
       'SELECT * FROM naryad_photos WHERE naryad_id = ? ORDER BY id', [id],
     );
 
@@ -79,7 +90,7 @@ export class MysqlNaryadRepo implements INaryadRepo {
     };
   }
 
-  async create(data: CreateNaryad, actor: Actor, portalKey?: string): Promise<NaryadDetail> {
+  async create(data: CreateNaryad, actor: Actor, portalKey?: string, importBatchId?: number): Promise<NaryadDetail> {
     const conn = await this.pool.getConnection();
     try {
       await conn.beginTransaction();
@@ -91,8 +102,8 @@ export class MysqlNaryadRepo implements INaryadRepo {
         `INSERT INTO naryads (title, org_name, address, contacts_raw, contact_name, phone, phone_extra,
          priority, description, is_onsite, in_settlement, status, executor_id,
          planned_date, planned_time, deadline_at, kkt_model, kkt_serial,
-         client_id, template_id, source, created_by${portalKey ? ', portal_key' : ''})
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'manual', ?${portalKey ? ', ?' : ''})`,
+         client_id, template_id, source, import_batch_id, created_by${portalKey ? ', portal_key' : ''})
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?${portalKey ? ', ?' : ''})`,
         [
           data.title, data.org_name ?? null, data.address ?? null, data.contacts_raw ?? null,
           data.contact_name ?? null, phone, data.phone_extra ?? null,
@@ -100,7 +111,8 @@ export class MysqlNaryadRepo implements INaryadRepo {
           status, data.executor_id ?? null,
           data.planned_date ?? null, data.planned_time ?? null, data.deadline_at ?? null,
           data.kkt_model ?? null, data.kkt_serial ?? null,
-          data.client_id ?? null, data.template_id ?? null, actor.id, ...(portalKey ? [portalKey] : []),
+          data.client_id ?? null, data.template_id ?? null, importBatchId ? 'import' : 'manual',
+          importBatchId ?? null, actor.id, ...(portalKey ? [portalKey] : []),
         ],
       );
 
@@ -121,8 +133,9 @@ export class MysqlNaryadRepo implements INaryadRepo {
         comment: null,
       });
 
+      const detail = (await this.getById(naryadId, conn))!;
       await conn.commit();
-      return (await this.getById(naryadId))!;
+      return detail;
     } catch (e) {
       await conn.rollback();
       throw e;
@@ -139,9 +152,12 @@ export class MysqlNaryadRepo implements INaryadRepo {
       const [rows] = await conn.query<RowDataPacket[]>(
         'SELECT * FROM naryads WHERE id = ? FOR UPDATE', [id],
       );
-      if (!rows.length) throw new Error('Наряд не найден');
-      const n = rows[0];
+      if (!rows.length) throw new NaryadNotFoundError();
+      const n = this.mapNaryad(rows[0]);
       if (n.version !== data.version) throw new VersionConflictError();
+      if (n.executor_id != null && data.executor_id === null && needsExecutor(n.status) && n.status !== 'assigned') {
+        throw new NaryadInputError('Нельзя снять исполнителя с наряда в этом статусе');
+      }
 
       const changes: Record<string, { old: unknown; new: unknown }> = {};
       const sets: string[] = [];
@@ -190,19 +206,21 @@ export class MysqlNaryadRepo implements INaryadRepo {
         sets.push("status = 'new'");
       }
 
-      sets.push('version = version + 1');
-      vals.push(id);
-
-      if (sets.length > 1) {
-        await conn.query(`UPDATE naryads SET ${sets.join(', ')} WHERE id = ?`, vals);
-      }
-
       if (data.work_items) {
-        await conn.query('DELETE FROM naryad_work_items WHERE naryad_id = ?', [id]);
-        await this.insertWorkItems(conn, id, data.work_items);
+        const [old] = await conn.query<RowDataPacket[]>(
+          'SELECT work_type_id, qty FROM naryad_work_items WHERE naryad_id = ? ORDER BY id', [id],
+        );
+        if (old.length !== data.work_items.length || old.some((item, index) =>
+          item.work_type_id !== data.work_items![index].work_type_id || item.qty !== data.work_items![index].qty)) {
+          await conn.query('DELETE FROM naryad_work_items WHERE naryad_id = ?', [id]);
+          await this.insertWorkItems(conn, id, data.work_items);
+          changes.work_items = { old, new: data.work_items };
+        }
       }
 
       if (Object.keys(changes).length) {
+        sets.push('version = version + 1');
+        await conn.query(`UPDATE naryads SET ${sets.join(', ')} WHERE id = ?`, [...vals, id]);
         await this.insertEvent(conn, {
           naryad_id: id,
           actor_type: actor.type,
@@ -215,8 +233,9 @@ export class MysqlNaryadRepo implements INaryadRepo {
         });
       }
 
+      const detail = (await this.getById(id, conn))!;
       await conn.commit();
-      return (await this.getById(id))!;
+      return detail;
     } catch (e) {
       await conn.rollback();
       throw e;
@@ -239,7 +258,7 @@ export class MysqlNaryadRepo implements INaryadRepo {
       const [rows] = await conn.query<RowDataPacket[]>(
         'SELECT * FROM naryads WHERE id = ? FOR UPDATE', [id],
       );
-      if (!rows.length) throw new Error('Наряд не найден');
+      if (!rows.length) throw new NaryadNotFoundError();
       const n = rows[0];
       if (n.version !== version) throw new VersionConflictError();
       if (!canTransition(n.status as NaryadStatus, status)) {
@@ -247,22 +266,23 @@ export class MysqlNaryadRepo implements INaryadRepo {
       }
 
       if (actor.type === 'executor' && (n.executor_id !== actor.id || n.status === 'done')) {
-        throw new Error('Действие недоступно исполнителю');
+        throw new NaryadInputError('Действие недоступно исполнителю');
       }
       if (needsExecutor(status) && n.executor_id == null) {
-        throw new Error('Сначала назначьте исполнителя');
+        throw new NaryadInputError('Сначала назначьте исполнителя');
       }
 
-      if (status === 'done' && !extra.resolution) throw new Error('Поле «что сделано» обязательно');
-      if (status === 'cancelled' && !extra.cancel_reason) throw new Error('Причина отмены обязательна');
-      if (status === 'on_hold' && !extra.hold_reason) throw new Error('Причина откладывания обязательна');
+      if (status === 'done' && !extra.resolution?.trim()) throw new NaryadInputError('Поле «что сделано» обязательно');
+      if (status === 'cancelled' && !extra.cancel_reason?.trim()) throw new NaryadInputError('Причина отмены обязательна');
+      if (status === 'on_hold' && !extra.hold_reason?.trim()) throw new NaryadInputError('Причина откладывания обязательна');
 
       const sets = ['status = ?', 'version = version + 1'];
       const vals: unknown[] = [status];
       if (status === 'new') sets.push('executor_id = NULL');
+      if (n.status === 'done') sets.push('done_at = NULL');
 
       if (status === 'done') {
-        sets.push('resolution = ?', 'done_at = NOW()');
+        sets.push('resolution = ?', 'done_at = UTC_TIMESTAMP()');
         vals.push(extra.resolution);
       }
       if (status === 'cancelled') { sets.push('cancel_reason = ?'); vals.push(extra.cancel_reason); }
@@ -282,8 +302,9 @@ export class MysqlNaryadRepo implements INaryadRepo {
         comment: extra.comment ?? null,
       });
 
+      const detail = (await this.getById(id, conn))!;
       await conn.commit();
-      return (await this.getById(id))!;
+      return detail;
     } catch (e) {
       await conn.rollback();
       throw e;
@@ -408,7 +429,7 @@ export class MysqlNaryadRepo implements INaryadRepo {
       from_portal: !!portal_key,
       is_onsite: !!row.is_onsite,
       in_settlement: !!row.in_settlement,
-      planned_date: row.planned_date ? new Date(row.planned_date).toISOString().slice(0, 10) : null,
+      planned_date: row.planned_date ?? null,
       planned_time: row.planned_time ?? null,
       created_at: row.created_at?.toISOString?.() ?? row.created_at,
       updated_at: row.updated_at?.toISOString?.() ?? row.updated_at,

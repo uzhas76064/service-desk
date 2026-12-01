@@ -107,6 +107,7 @@ CREATE TABLE import_batches (
   rows_ok     INT UNSIGNED NOT NULL DEFAULT 0,
   rows_failed INT UNSIGNED NOT NULL DEFAULT 0,
   mapping     JSON NULL,
+  errors      JSON NULL,
   created_by  INT UNSIGNED NOT NULL,
   created_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT fk_batch_user FOREIGN KEY (created_by) REFERENCES users(id)
@@ -239,8 +240,10 @@ CREATE TABLE notifications_outbox (
   send_after  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   sent_at     DATETIME NULL,
   last_error  VARCHAR(255) NULL,
+  dedupe_key  CHAR(64) NULL,
   CONSTRAINT fk_o_executor FOREIGN KEY (executor_id) REFERENCES executors(id),
-  INDEX ix_o_pending (status, send_after)
+  INDEX ix_o_pending (status, send_after),
+  UNIQUE KEY ux_outbox_dedupe (dedupe_key)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- The external registration key is written in the order creation transaction.
@@ -271,7 +274,7 @@ CREATE TABLE portal_jobs (
  request_id CHAR(36) PRIMARY KEY, action ENUM('register','poll','cancel') NOT NULL,
  attempts INT UNSIGNED NOT NULL DEFAULT 0, due DATETIME(3) NULL, failure VARCHAR(40) NULL,
  FOREIGN KEY (request_id) REFERENCES portal_requests(id), INDEX(due)
-) ENGINE=InnoDB;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE portal_entries (
  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, request_id CHAR(36) NOT NULL,

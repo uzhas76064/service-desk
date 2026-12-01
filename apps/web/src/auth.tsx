@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, useEffect } from 'react';
 import type { ReactNode } from 'react';
-import { api, ApiError } from './api.js';
+import { useQueryClient } from '@tanstack/react-query';
+import { api } from './api.js';
 
 import type { SessionUser as AuthUser } from '@service-desk/shared';
 
@@ -14,6 +15,7 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue>(null!);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const queryClient = useQueryClient();
   const [user, setUser] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -26,11 +28,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   async function login(login: string, password: string) {
     const u = await api.auth.login({ login, password });
+    queryClient.clear();
     setUser(u);
   }
 
   async function logout() {
     await api.auth.logout();
+    queryClient.clear();
     setUser(null);
   }
 

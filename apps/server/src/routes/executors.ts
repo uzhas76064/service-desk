@@ -1,8 +1,8 @@
-import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import type { FastifyInstance } from 'fastify';
 import type { Executor } from '@service-desk/shared';
 import bcrypt from 'bcrypt';
 import { createExecutorSchema, executorAccountSchema, updateExecutorSchema, setExecutorStatusSchema } from '@service-desk/shared';
-import { getSession } from '../auth.js';
+import { getSession, requireAdmin } from '../auth.js';
 import type { IExecutorRepo, IUserRepo } from '../repos/interfaces.js';
 
 function publicExecutor({ invite_token: _, ...executor }: Executor) {
@@ -10,22 +10,11 @@ function publicExecutor({ invite_token: _, ...executor }: Executor) {
 }
 
 export function executorRoutes(app: FastifyInstance, repo: IExecutorRepo, users: IUserRepo) {
-  async function canManage(req: FastifyRequest) {
-    const user = await users.getById(getSession(req).userId);
-    return user?.active === true && user.role === 'admin';
-  }
-
-  const adminOnly = {
-    async preHandler(req: FastifyRequest, reply: FastifyReply) {
-      if (!(await canManage(req))) {
-        return reply.status(403).send({ error: 'Доступно только администратору' });
-      }
-    },
-  };
+  const adminOnly = { preHandler: requireAdmin };
 
   app.get('/api/executors', async (req) => {
     const executors = await repo.list();
-    if (!(await canManage(req))) return executors.map(publicExecutor);
+    if (getSession(req).role !== 'admin') return executors.map(publicExecutor);
     const accounts = await users.getExecutorAccountIds();
     return executors.map((executor) => ({
       ...publicExecutor(executor),
@@ -66,9 +55,17 @@ export function executorRoutes(app: FastifyInstance, repo: IExecutorRepo, users:
     return result;
   });
 
-  app.post<{ Params: { id: string } }>('/api/executors/:id/invite', adminOnly, async (req) => {
+  app.post<{ Params: { id: string } }>('/api/executors/:id/invite', adminOnly, async (req, reply) => {
+    const executor = await repo.getById(Number(req.params.id));
+    if (!executor) return reply.code(404).send({ error: 'Исполнитель не найден' });
     const result = await repo.createInvite(Number(req.params.id));
-    return result;
+    if (!result) return reply.code(409).send({ error: 'Telegram уже привязан к исполнителю' });
+    const username = process.env.BOT_USERNAME?.trim().replace(/^@/, '');
+    return {
+      ...result,
+      invite_url: username && /^[a-zA-Z0-9_]{5,32}$/.test(username)
+        ? `https://t.me/${username}?start=${result.token}` : null,
+    };
   });
 
   app.post<{ Params: { id: string } }>('/api/executors/:id/status', adminOnly, async (req, reply) => {

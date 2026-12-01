@@ -1,7 +1,9 @@
-import { Bot, InlineKeyboard, GrammyError, HttpError } from 'grammy';
+import { Bot, InlineKeyboard, GrammyError } from 'grammy';
+import type { Context } from 'grammy';
 import type { IExecutorRepo, INaryadRepo, IWorkTypeRepo } from '../repos/interfaces.js';
 import { canTransition } from '@service-desk/shared';
 import type { NaryadStatus, Executor, NaryadDetail } from '@service-desk/shared';
+import { NaryadInputError, VersionConflictError } from '../repos/errors.js';
 
 const STATUS_LABELS_RU: Record<NaryadStatus, string> = {
   new: 'Новый',
@@ -15,30 +17,30 @@ const STATUS_LABELS_RU: Record<NaryadStatus, string> = {
 
 function formatNaryadShort(n: { id: number; title: string; status: NaryadStatus; planned_date: string | null; address: string | null }): string {
   const date = n.planned_date ? ` | ${n.planned_date}` : '';
-  const addr = n.address ? `\n📍 ${n.address}` : '';
-  return `#${n.id} ${n.title}${date}\n📊 ${STATUS_LABELS_RU[n.status]}${addr}`;
+  const addr = n.address ? `\nАдрес: ${n.address}` : '';
+  return `Наряд №${n.id} ${n.title}${date}\n${STATUS_LABELS_RU[n.status]}${addr}`;
 }
 
 function formatNaryadDetail(n: NaryadDetail, wtNames: Map<number, string>): string {
   const lines: string[] = [
-    `📋 <b>Наряд #${n.id}</b>`,
-    `<b>${n.title}</b>`,
-    `📊 ${STATUS_LABELS_RU[n.status]}`,
+    `Наряд №${n.id}`,
+    n.title,
+    STATUS_LABELS_RU[n.status],
   ];
-  if (n.planned_date) lines.push(`📅 ${n.planned_date}${n.planned_time ? ' ' + n.planned_time : ''}`);
-  if (n.address) lines.push(`📍 ${n.address}`);
-  if (n.org_name) lines.push(`🏢 ${n.org_name}`);
-  if (n.phone) lines.push(`📞 ${n.phone}`);
-  if (n.contact_name) lines.push(`👤 ${n.contact_name}`);
-  if (n.kkt_model) lines.push(`🖨 ${n.kkt_model}${n.kkt_serial ? ' / ' + n.kkt_serial : ''}`);
+  if (n.planned_date) lines.push(`Дата: ${n.planned_date}${n.planned_time ? ' ' + n.planned_time : ''}`);
+  if (n.address) lines.push(`Адрес: ${n.address}`);
+  if (n.org_name) lines.push(`Организация: ${n.org_name}`);
+  if (n.phone) lines.push(`Телефон: ${n.phone}`);
+  if (n.contact_name) lines.push(`Контакт: ${n.contact_name}`);
+  if (n.kkt_model) lines.push(`ККТ: ${n.kkt_model}${n.kkt_serial ? ' / ' + n.kkt_serial : ''}`);
   if (n.work_items.length > 0) {
-    lines.push('\n<b>Работы:</b>');
+    lines.push('\nРаботы:');
     for (const wi of n.work_items) {
       const name = wtNames.get(wi.work_type_id) || `#${wi.work_type_id}`;
       lines.push(`  • ${name} × ${wi.qty}`);
     }
   }
-  if (n.priority === 'urgent') lines.push('\n⚡ <b>Срочный</b>');
+  if (n.priority === 'urgent') lines.push('\nСрочный');
   return lines.join('\n');
 }
 
@@ -50,13 +52,10 @@ export function createBot(executorRepo: IExecutorRepo, naryadRepo: INaryadRepo, 
   }
 
   const bot = new Bot(token);
-
-  let wtNames = new Map<number, string>();
-  async function refreshWorkTypes() {
-    const types = await workTypeRepo.list();
-    wtNames = new Map(types.map((t) => [t.id, t.name]));
-  }
-  refreshWorkTypes().catch(() => {});
+  const pending = new Map<number, { id: number; version: number; status: 'done' | 'on_hold'; messageId: number; expires: number }>();
+  bot.use(async (ctx, next) => {
+    if (ctx.chat?.type === 'private') await next();
+  });
 
   bot.command('start', async (ctx) => {
     const param = ctx.match;
@@ -78,10 +77,10 @@ export function createBot(executorRepo: IExecutorRepo, naryadRepo: INaryadRepo, 
         return ctx.reply(`Вы уже привязаны как ${existing.full_name}. Для смены обратитесь к менеджеру.`);
       }
 
-      await executorRepo.activate(executor.id, tgId, tgName);
+      const activated = await executorRepo.activate(executor.id, tgId, tgName, param);
+      if (!activated) return ctx.reply('Приглашение уже использовано или просрочено.');
       return ctx.reply(
-        `Добро пожаловать, ${executor.full_name}! Ваш аккаунт активирован.\n\n` +
-        'Используйте /my — мои наряды, /help — справка.',
+        `Добро пожаловать, ${executor.full_name}! Дождитесь подтверждения регистрации администратором.`,
       );
     }
 
@@ -102,17 +101,19 @@ export function createBot(executorRepo: IExecutorRepo, naryadRepo: INaryadRepo, 
   });
 
   bot.command('help', async (ctx) => {
+    if (!(await getExecutor(ctx))) return;
     return ctx.reply(
       '<b>Команды:</b>\n' +
       '/my — мои активные наряды\n' +
       '/all — все мои наряды\n' +
+      '/pool — свободные наряды\n' +
       '/help — эта справка\n\n' +
       'Нажимайте кнопки под нарядом для смены статуса.',
       { parse_mode: 'HTML' },
     );
   });
 
-  async function getExecutor(ctx: any): Promise<Executor | null> {
+  async function getExecutor(ctx: Context): Promise<Executor | null> {
     const tgId = ctx.from?.id;
     if (!tgId) {
       await ctx.reply('Не удалось определить ваш Telegram ID.');
@@ -179,24 +180,47 @@ export function createBot(executorRepo: IExecutorRepo, naryadRepo: INaryadRepo, 
     const lines = result.data.map((n) =>
       `#${n.id} ${STATUS_LABELS_RU[n.status]} | ${n.title}${n.planned_date ? ' | ' + n.planned_date : ''}`,
     );
-    return ctx.reply(lines.join('\n'));
+    for (let index = 0; index < lines.length; index += 6) {
+      await ctx.reply(lines.slice(index, index + 6).join('\n'));
+    }
+  });
+
+  bot.command('pool', async (ctx) => {
+    if (!(await getExecutor(ctx))) return;
+    const { data } = await naryadRepo.list({
+      status: 'new', page: 1, per_page: 15, sort_by: 'planned_date', sort_dir: 'asc',
+    });
+    const free = data.filter((order) => order.executor_id == null);
+    if (!free.length) return ctx.reply('Свободных нарядов нет.');
+    for (const order of free) {
+      await ctx.reply(formatNaryadShort(order), { reply_markup: new InlineKeyboard().text('Взять', `grab:${order.id}`) });
+    }
+  });
+
+  bot.callbackQuery(/^grab:(\d+)$/, async (ctx) => {
+    const executor = await getExecutor(ctx);
+    if (!executor) return ctx.answerCallbackQuery();
+    const order = await naryadRepo.grabFromPool(Number(ctx.match[1]), executor.id);
+    if (!order) return ctx.answerCallbackQuery({ text: 'Наряд уже занят или недоступен' });
+    await ctx.answerCallbackQuery({ text: 'Наряд принят' });
+    await ctx.editMessageText(formatNaryadShort(order), { reply_markup: buildStatusKeyboard(order.id, order.status) });
   });
 
   function buildStatusKeyboard(naryadId: number, currentStatus: NaryadStatus): InlineKeyboard {
     const kb = new InlineKeyboard();
     const transitions: Partial<Record<NaryadStatus, string>> = {
-      accepted: '✅ Принять',
-      in_progress: '🔧 В работе',
-      done: '✔️ Выполнен',
-      on_hold: '⏸ Пауза',
+      accepted: 'Принять',
+      in_progress: 'В работу',
+      done: 'Выполнен',
+      on_hold: 'Отложить',
     };
 
     for (const [status, label] of Object.entries(transitions)) {
-      if (canTransition(currentStatus, status as NaryadStatus)) {
+      if (currentStatus !== 'done' && canTransition(currentStatus, status as NaryadStatus)) {
         kb.text(label, `status:${naryadId}:${status}`);
       }
     }
-    kb.row().text('📋 Подробнее', `detail:${naryadId}`);
+    kb.row().text('Подробнее', `detail:${naryadId}`);
     return kb;
   }
 
@@ -215,8 +239,20 @@ export function createBot(executorRepo: IExecutorRepo, naryadRepo: INaryadRepo, 
     if (naryad.executor_id !== executor.id) {
       return ctx.answerCallbackQuery({ text: 'Этот наряд не назначен вам' });
     }
-    if (!canTransition(naryad.status, newStatus)) {
+    if (naryad.status === 'done' || !canTransition(naryad.status, newStatus)) {
       return ctx.answerCallbackQuery({ text: `Нельзя перевести из "${STATUS_LABELS_RU[naryad.status]}" в "${STATUS_LABELS_RU[newStatus]}"` });
+    }
+
+    if (newStatus === 'done' || newStatus === 'on_hold') {
+      await ctx.answerCallbackQuery();
+      const prompt = await ctx.reply(newStatus === 'done' ? 'Ответьте, что сделано.' : 'Ответьте, почему отложен наряд.', {
+        reply_markup: { force_reply: true },
+      });
+      pending.set(executor.id, {
+        id: naryadId, version: naryad.version, status: newStatus, messageId: prompt.message_id,
+        expires: Date.now() + 15 * 60_000,
+      });
+      return;
     }
 
     try {
@@ -228,11 +264,39 @@ export function createBot(executorRepo: IExecutorRepo, naryadRepo: INaryadRepo, 
 
       const kb = buildStatusKeyboard(updated.id, updated.status);
       await ctx.editMessageText(formatNaryadShort(updated), { reply_markup: kb });
-    } catch (e: any) {
-      if (e.message?.includes('version') || e.message?.includes('Conflict')) {
+    } catch (e) {
+      if (e instanceof VersionConflictError) {
         return ctx.answerCallbackQuery({ text: 'Наряд был изменён, попробуйте ещё раз' });
       }
       return ctx.answerCallbackQuery({ text: 'Ошибка при смене статуса' });
+    }
+  });
+
+  bot.on('message:text', async (ctx) => {
+    if (!ctx.message.reply_to_message) return;
+    const executor = await getExecutor(ctx);
+    if (!executor) return;
+    const request = pending.get(executor.id);
+    if (!request || ctx.message.reply_to_message.message_id !== request.messageId) return;
+    const text = ctx.message.text.trim();
+    if (request.expires < Date.now()) {
+      pending.delete(executor.id);
+      return ctx.reply('Время ответа истекло. Выберите действие заново.');
+    }
+    if (!text || (request.status === 'on_hold' && text.length > 255)) {
+      return ctx.reply('Введите текст. Причина откладывания должна содержать не более 255 символов.');
+    }
+    try {
+      const extra = request.status === 'done' ? { resolution: text } : { hold_reason: text };
+      const order = await naryadRepo.changeStatus(request.id, request.status, request.version, extra, {
+        type: 'executor', id: executor.id,
+      });
+      pending.delete(executor.id);
+      await ctx.reply(formatNaryadShort(order), { reply_markup: buildStatusKeyboard(order.id, order.status) });
+    } catch (error) {
+      pending.delete(executor.id);
+      await ctx.reply(error instanceof VersionConflictError || error instanceof NaryadInputError
+        ? error.message : 'Не удалось изменить статус. Откройте наряд заново.');
     }
   });
 
@@ -251,18 +315,16 @@ export function createBot(executorRepo: IExecutorRepo, naryadRepo: INaryadRepo, 
     }
     const kb = buildStatusKeyboard(naryad.id, naryad.status);
     await ctx.answerCallbackQuery();
-    if (!wtNames.size) await refreshWorkTypes();
-    await ctx.reply(formatNaryadDetail(naryad, wtNames), { parse_mode: 'HTML', reply_markup: kb });
+    const wtNames = new Map((await workTypeRepo.list()).map((type) => [type.id, type.name]));
+    await ctx.reply(formatNaryadDetail(naryad, wtNames).slice(0, 4096), { reply_markup: kb });
   });
 
   bot.catch((err) => {
     const e = err.error;
     if (e instanceof GrammyError) {
       console.error('Grammy error:', e.description);
-    } else if (e instanceof HttpError) {
-      console.error('HTTP error:', e);
     } else {
-      console.error('Bot error:', e);
+      console.error('Ошибка Telegram', e instanceof Error ? e.name : 'UNKNOWN_ERROR');
     }
   });
 

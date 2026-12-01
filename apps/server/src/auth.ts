@@ -1,9 +1,17 @@
 import jwt from 'jsonwebtoken';
 import type { FastifyRequest, FastifyReply } from 'fastify';
+import type { IUserRepo } from './repos/interfaces.js';
 
 const JWT_SECRET = process.env.JWT_SECRET || 'dev-secret-change-me';
 const COOKIE_NAME = 'sd_token';
 const COOKIE_MAX_AGE = 8 * 60 * 60;
+
+export function requireProductionSecret() {
+  if (process.env.NODE_ENV === 'production' &&
+      (!process.env.JWT_SECRET || JWT_SECRET.length < 32 || JWT_SECRET === 'change-me-in-production')) {
+    throw new Error('Задайте собственный JWT_SECRET длиной не менее 32 символов');
+  }
+}
 
 export interface JwtPayload {
   userId: number;
@@ -11,8 +19,14 @@ export interface JwtPayload {
   executorId?: number | null;
 }
 
+declare module 'fastify' {
+  interface FastifyRequest {
+    user: JwtPayload;
+  }
+}
+
 export function getSession(req: FastifyRequest): JwtPayload {
-  return (req as FastifyRequest & { user: JwtPayload }).user;
+  return req.user;
 }
 
 export function signToken(payload: JwtPayload): string {
@@ -37,17 +51,27 @@ export function clearAuthCookie(reply: FastifyReply): void {
   reply.clearCookie(COOKIE_NAME, { path: '/' });
 }
 
-export function requireAuth(req: FastifyRequest, reply: FastifyReply, done: () => void): void {
+export async function requireAuth(req: FastifyRequest, reply: FastifyReply, users: IUserRepo) {
   const token = req.cookies?.[COOKIE_NAME];
   if (!token) {
-    reply.status(401).send({ error: 'Не авторизован' });
-    return;
+    return reply.status(401).send({ error: 'Не авторизован' });
   }
+  let payload: JwtPayload;
   try {
-    const payload = verifyToken(token);
-    (req as any).user = payload;
-    done();
+    payload = verifyToken(token);
   } catch {
-    reply.status(401).send({ error: 'Сессия истекла' });
+    return reply.status(401).send({ error: 'Сессия истекла' });
+  }
+  if (!Number.isSafeInteger(payload?.userId) || payload.userId <= 0) {
+    return reply.status(401).send({ error: 'Не авторизован' });
+  }
+  const user = await users.getById(payload.userId);
+  if (!user?.active) return reply.status(401).send({ error: 'Пользователь недоступен' });
+  req.user = { userId: user.id, role: user.role, executorId: user.executor_id };
+}
+
+export async function requireAdmin(req: FastifyRequest, reply: FastifyReply) {
+  if (getSession(req).role !== 'admin') {
+    return reply.status(403).send({ error: 'Доступно только администратору' });
   }
 }

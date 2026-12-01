@@ -58,6 +58,13 @@ export class PortalWorker {
   ) {}
   async step(): Promise<boolean> {
     return transaction(this.pool, async (db) => {
+      const [r] = await rows<RequestRow>(
+        db,
+        `SELECT r.* FROM portal_requests r
+         WHERE r.id = (SELECT request_id FROM portal_jobs WHERE due <= UTC_TIMESTAMP(3) ORDER BY due, request_id LIMIT 1)
+         FOR UPDATE SKIP LOCKED`,
+      );
+      if (!r) return false;
       const [job] = await rows<{
         request_id: string;
         action: 'register' | 'poll' | 'cancel';
@@ -65,15 +72,11 @@ export class PortalWorker {
       }>(
         db,
         `
-        SELECT request_id,action,attempts FROM portal_jobs WHERE due<=UTC_TIMESTAMP(3)
-        ORDER BY due LIMIT 1 FOR UPDATE SKIP LOCKED`,
+        SELECT request_id,action,attempts FROM portal_jobs
+        WHERE request_id=? AND due<=UTC_TIMESTAMP(3) FOR UPDATE`,
+        [r.id],
       );
       if (!job) return false;
-      const [r] = await rows<RequestRow>(
-        db,
-        'SELECT * FROM portal_requests WHERE id=? FOR UPDATE',
-        [job.request_id],
-      );
       await db.query('SAVEPOINT delivery');
       try {
         if (job.action === 'register') {

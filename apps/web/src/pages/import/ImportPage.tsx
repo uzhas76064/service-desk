@@ -73,7 +73,7 @@ export function ImportPage() {
           <h3 style={{ margin: '0 0 16px' }}>Загрузите файл Excel или CSV</h3>
           <input
             type="file"
-            accept=".xlsx,.xls,.csv,.tsv"
+            accept=".xlsx,.csv,.tsv"
             onChange={(e) => setFile(e.target.files?.[0] ?? null)}
           />
           <div style={{ marginTop: 16 }}>
