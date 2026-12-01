@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import Fastify from 'fastify';
 import { LocalDesk, DemoDesk } from './portal/adapter.js';
 import { PortalWorker } from './portal/worker.js';
@@ -32,7 +33,7 @@ declare module 'fastify' {
   }
 }
 
-export async function buildApp(opts?: { repo?: 'memory' | 'mysql'; portalWorker?: boolean }) {
+export async function buildApp(opts?: { repo?: 'memory' | 'mysql'; portalWorker?: boolean; serveWeb?: boolean }) {
   const repoMode = opts?.repo ?? (process.env.REPO === 'memory' ? 'memory' : process.env.DB_HOST ? 'mysql' : 'memory');
   const app = Fastify({ logger: false });
 
@@ -104,8 +105,8 @@ export async function buildApp(opts?: { repo?: 'memory' | 'mysql'; portalWorker?
     portalRoutes(app, pool, new PortalWorker(pool, desk), opts?.portalWorker);
   }
 
-  if (process.env.NODE_ENV === 'production') {
-    const webDist = new URL('../../web/dist', import.meta.url).pathname.replace(/^\/([A-Z]:)/, '$1');
+  if (opts?.serveWeb || process.env.NODE_ENV === 'production') {
+    const webDist = fileURLToPath(new URL('../../web/dist', import.meta.url));
     app.register(import('@fastify/static'), { root: webDist, wildcard: false });
     app.setNotFoundHandler((req, reply) => {
       if (req.url.startsWith('/api/')) return reply.status(404).send({ error: 'Не найдено' });

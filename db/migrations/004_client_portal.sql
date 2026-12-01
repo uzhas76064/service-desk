@@ -26,7 +26,7 @@ CREATE TABLE portal_jobs (
  request_id CHAR(36) PRIMARY KEY, action ENUM('register','poll','cancel') NOT NULL,
  attempts INT UNSIGNED NOT NULL DEFAULT 0, due DATETIME(3) NULL, failure VARCHAR(40) NULL,
  FOREIGN KEY (request_id) REFERENCES portal_requests(id), INDEX(due)
-) ENGINE=InnoDB;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE portal_entries (
  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, request_id CHAR(36) NOT NULL,

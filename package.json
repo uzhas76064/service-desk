@@ -5,6 +5,7 @@
     "apps/*"
   ],
   "scripts": {
+    "local": "node tools/start-local.mjs",
     "dev:server": "npm -w packages/shared run build && npm -w apps/server run dev",
     "dev:web": "npm -w apps/web run dev",
     "build": "npm -w packages/shared run build && npm -w apps/web run build && npm -w apps/server run build",
