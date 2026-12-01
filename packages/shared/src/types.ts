@@ -38,6 +38,17 @@ export interface Client {
   created_at: string;
 }
 
+export interface OrganizationAddress {
+  id: number;
+  address: string;
+}
+
+export interface Organization {
+  id: number;
+  name: string;
+  addresses: OrganizationAddress[];
+}
+
 export interface WorkType {
   id: number;
   legacy_id: number | null;

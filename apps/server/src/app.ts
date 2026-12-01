@@ -10,6 +10,8 @@ import { MemoryNaryadRepo, MemoryExecutorRepo, MemoryWorkTypeRepo, MemoryTemplat
 import { MysqlNaryadRepo, MysqlExecutorRepo, MysqlWorkTypeRepo, MysqlTemplateRepo, MysqlUserRepo } from './repos/mysql/index.js';
 import { NaryadService } from './services/naryad.service.js';
 import { naryadRoutes } from './routes/naryads.js';
+import { organizationRoutes } from './routes/organizations.js';
+import { MemoryOrganizationRepo, MysqlOrganizationRepo } from './repos/organization.repo.js';
 import { executorRoutes } from './routes/executors.js';
 import { workTypeRoutes } from './routes/work-types.js';
 import { templateRoutes } from './routes/templates.js';
@@ -83,6 +85,7 @@ export async function buildApp(opts?: { repo?: 'memory' | 'mysql'; portalWorker?
 
   authRoutes(app, userRepo);
   naryadRoutes(app, naryadService, userRepo);
+  organizationRoutes(app, repoMode === 'mysql' ? new MysqlOrganizationRepo(getPool()) : new MemoryOrganizationRepo(), userRepo);
   executorRoutes(app, executorRepo, userRepo);
   workTypeRoutes(app, workTypeRepo);
   templateRoutes(app, templateRepo);

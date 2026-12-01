@@ -5,10 +5,12 @@ import { useEffect } from 'react';
 import { api } from '../../api.js';
 import { useToast } from '../../components/Toast.js';
 import { WorkItemsEditor } from './WorkItemsEditor.js';
+import { OrganizationFields } from './OrganizationFields.js';
 import { useAuth } from '../../auth.js';
 
 export interface FormValues {
   title: string;
+  client_id: string;
   org_name: string;
   address: string;
   contact_name: string;
@@ -28,7 +30,7 @@ export interface FormValues {
 }
 
 const DEFAULTS: FormValues = {
-  title: '', org_name: '', address: '', contact_name: '', phone: '', phone_extra: '',
+  title: '', client_id: '', org_name: '', address: '', contact_name: '', phone: '', phone_extra: '',
   priority: 'normal', description: '', is_onsite: false, in_settlement: true,
   executor_id: '', planned_date: '', planned_time: '', kkt_model: '', kkt_serial: '',
   template_id: '', work_items: [],
@@ -53,8 +55,9 @@ export function NaryadForm() {
   const { data: executors } = useQuery({ queryKey: ['executors'], queryFn: api.executors.list });
   const { data: workTypes } = useQuery({ queryKey: ['work-types'], queryFn: api.workTypes.list });
   const { data: templates } = useQuery({ queryKey: ['templates'], queryFn: api.templates.list });
+  const directory = useQuery({ queryKey: ['organizations'], queryFn: api.organizations.list });
 
-  const { register, handleSubmit, reset, control, setValue, formState: { errors } } = useForm<FormValues>({
+  const { register, handleSubmit, reset, control, setValue, watch, formState: { errors } } = useForm<FormValues>({
     defaultValues: DEFAULTS,
   });
 
@@ -65,6 +68,7 @@ export function NaryadForm() {
     const n = existing;
     reset({
       title: n.title || '',
+      client_id: n.client_id ? String(n.client_id) : '',
       org_name: n.org_name || '',
       address: n.address || '',
       contact_name: n.contact_name || '',
@@ -113,7 +117,10 @@ export function NaryadForm() {
     if (!tpl?.payload) return;
     const p = tpl.payload as Record<string, any>;
     if (p.title) setValue('title', p.title);
-    if (p.org_name) setValue('org_name', p.org_name);
+    if (p.org_name) {
+      setValue('client_id', '');
+      setValue('org_name', p.org_name);
+    }
     if (p.address) setValue('address', p.address);
     if (p.is_onsite != null) setValue('is_onsite', p.is_onsite);
     if (p.work_items) setValue('work_items', p.work_items.map((wi: any) => ({
@@ -124,6 +131,7 @@ export function NaryadForm() {
   function onSubmit(vals: FormValues) {
     const payload: any = {
       ...vals,
+      client_id: vals.client_id ? Number(vals.client_id) : null,
       executor_id: vals.executor_id ? Number(vals.executor_id) : null,
       work_items: vals.work_items.map((wi) => ({
         work_type_id: Number(wi.work_type_id),
@@ -174,14 +182,9 @@ export function NaryadForm() {
               <input className="form-input" {...register('title', { required: 'Обязательное поле' })} />
               {errors.title && <div className="form-error">{errors.title.message}</div>}
             </div>
-            <div className="form-group">
-              <label className="form-label">Организация</label>
-              <input className="form-input" {...register('org_name')} />
-            </div>
-            <div className="form-group">
-              <label className="form-label">Адрес</label>
-              <input className="form-input" {...register('address')} />
-            </div>
+            {directory.error && <p role="alert">Справочник организаций недоступен. Можно ввести данные вручную.</p>}
+            <OrganizationFields organizations={directory.data ?? []} clientId={watch('client_id')}
+              address={watch('address')} register={register} setValue={setValue} />
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
               <div className="form-group">
                 <label className="form-label">Контактное лицо</label>

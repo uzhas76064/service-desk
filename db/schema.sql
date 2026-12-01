@@ -53,6 +53,14 @@ CREATE TABLE clients (
   INDEX ix_clients_inn (inn)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+CREATE TABLE client_addresses (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  client_id INT UNSIGNED NOT NULL,
+  address VARCHAR(500) NOT NULL,
+  UNIQUE KEY ux_client_address (client_id, address),
+  CONSTRAINT fk_client_address_client FOREIGN KEY (client_id) REFERENCES clients(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 -- ---------- Виды работ (из Access ВидыРабот) ----------
 -- coefficient — коэффициент трудоёмкости из Access (для расчёта исполнителей/отчётов).
 CREATE TABLE work_types (

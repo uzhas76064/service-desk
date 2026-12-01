@@ -1,3 +1,5 @@
+import type { Organization, OrganizationAddress } from '@service-desk/shared';
+
 const BASE = '/api';
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
@@ -20,6 +22,13 @@ export class ApiError extends Error {
 }
 
 export const api = {
+  organizations: {
+    list: () => request<Organization[]>('/organizations'),
+    create: (name: string) =>
+      request<Organization>('/organizations', { method: 'POST', body: JSON.stringify({ name }) }),
+    addAddress: (id: number, address: string) =>
+      request<OrganizationAddress>(`/organizations/${id}/addresses`, { method: 'POST', body: JSON.stringify({ address }) }),
+  },
   auth: {
     login: (data: { login: string; password: string }) =>
       request<any>('/auth/login', { method: 'POST', body: JSON.stringify(data) }),

@@ -1,4 +1,12 @@
 import { z } from 'zod';
+
+export const createOrganizationSchema = z.object({
+  name: z.string().trim().min(1, 'Укажите название организации').max(255, 'Название должно содержать не более 255 символов'),
+});
+
+export const createOrganizationAddressSchema = z.object({
+  address: z.string().trim().min(1, 'Укажите адрес').max(500, 'Адрес должен содержать не более 500 символов'),
+});
 import { NARYAD_STATUSES } from './statuses.js';
 
 export const naryadStatusSchema = z.enum(NARYAD_STATUSES);
