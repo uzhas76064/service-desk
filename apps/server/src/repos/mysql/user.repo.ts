@@ -25,6 +25,13 @@ export class MysqlUserRepo implements IUserRepo {
     return new Map(rows.map((row) => [row.id, row.full_name]));
   }
 
+  async getExecutorAccountIds(): Promise<Set<number>> {
+    const [rows] = await this.pool.query<RowDataPacket[]>(
+      'SELECT executor_id FROM users WHERE executor_id IS NOT NULL',
+    );
+    return new Set(rows.map((row) => row.executor_id));
+  }
+
   async createExecutorAccount(data: NewExecutorAccount): Promise<User | null> {
     try {
       const [result] = await this.pool.execute<ResultSetHeader>(

@@ -18,6 +18,10 @@ export class MemoryUserRepo implements IUserRepo {
     return new Map(this.users.filter((user) => wanted.has(user.id)).map((user) => [user.id, user.full_name]));
   }
 
+  async getExecutorAccountIds(): Promise<Set<number>> {
+    return new Set(this.users.flatMap((user) => user.executor_id == null ? [] : [user.executor_id]));
+  }
+
   async createExecutorAccount(data: NewExecutorAccount): Promise<User | null> {
     if (this.users.some((u) => u.executor_id === data.executor_id ||
       u.login.toLowerCase() === data.login.toLowerCase())) return null;

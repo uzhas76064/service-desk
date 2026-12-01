@@ -62,6 +62,7 @@ export interface IUserRepo {
   getByLogin(login: string): Promise<User | null>;
   getById(id: number): Promise<User | null>;
   getNames(ids: number[]): Promise<Map<number, string>>;
+  getExecutorAccountIds(): Promise<Set<number>>;
   createExecutorAccount(data: NewExecutorAccount): Promise<User | null>;
 }
 

@@ -15,9 +15,16 @@ it('исполнитель входит, создаёт наряд и может
     const executorId = executor.json().id;
     const credentials = { login: 'maxim-test-web', password: randomBytes(18).toString('hex') };
     const accountUrl = `/api/executors/${executorId}/account`;
+    const listAsAdmin = async () => {
+      const response = await app.inject({ method: 'GET', url: '/api/executors', headers: admin });
+      expect(response.statusCode).toBe(200);
+      return response.json().find((row: { id: number }) => row.id === executorId);
+    };
+    expect(await listAsAdmin()).toMatchObject({ has_web_account: false });
     const created = await app.inject({ method: 'POST', url: accountUrl, headers: admin, payload: credentials });
     expect(created.statusCode).toBe(201);
     expect(created.json()).toEqual({ id: expect.any(Number), login: credentials.login });
+    expect(await listAsAdmin()).toMatchObject({ has_web_account: true });
 
     const login = await app.inject({ method: 'POST', url: '/api/auth/login', payload: credentials });
     expect(login.statusCode).toBe(200);
@@ -25,6 +32,18 @@ it('исполнитель входит, создаёт наряд и может
     const headers = { cookie: extractCookie(login) };
     const denied = await app.inject({ method: 'POST', url: accountUrl, headers, payload: credentials });
     expect(denied.statusCode).toBe(403);
+    const blocked = await Promise.all([
+      app.inject({ method: 'POST', url: '/api/executors', headers, payload: { full_name: 'Запрещено' } }),
+      app.inject({ method: 'PUT', url: `/api/executors/${executorId}`, headers, payload: { full_name: 'Запрещено' } }),
+      app.inject({ method: 'POST', url: `/api/executors/${executorId}/invite`, headers }),
+      app.inject({ method: 'POST', url: `/api/executors/${executorId}/status`, headers, payload: { status: 'disabled' } }),
+    ]);
+    expect(blocked.map((response) => response.statusCode)).toEqual([403, 403, 403, 403]);
+    const directory = await app.inject({ method: 'GET', url: '/api/executors', headers });
+    expect(directory.statusCode).toBe(200);
+    const profile = directory.json().find((row: { id: number }) => row.id === executorId);
+    expect(profile).not.toHaveProperty('invite_token');
+    expect(profile).not.toHaveProperty('has_web_account');
 
     const order = await app.inject({
       method: 'POST', url: '/api/naryads', headers, payload: { title: 'Проверка самоназначения' },

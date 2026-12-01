@@ -19,12 +19,14 @@ export function ExecutorList() {
   const toast = useToast();
   const qc = useQueryClient();
   const { user } = useAuth();
+  const canManage = user?.role === 'admin';
+  const queryKey = ['executors', canManage ? 'management' : 'read-only'];
   const [accountExecutor, setAccountExecutor] = useState<{ id: number; full_name: string } | null>(null);
   const [editModal, setEditModal] = useState<any | null>(null);
   const [disableConfirm, setDisableConfirm] = useState<number | null>(null);
   const [inviteUrl, setInviteUrl] = useState<string | null>(null);
 
-  const { data: executors, isLoading } = useQuery({ queryKey: ['executors'], queryFn: api.executors.list });
+  const { data: executors, isLoading } = useQuery({ queryKey, queryFn: api.executors.list });
 
   const createMut = useMutation({
     mutationFn: (data: any) => api.executors.create(data),
@@ -69,9 +71,9 @@ export function ExecutorList() {
       <div className="toolbar">
         <h2 style={{ margin: 0, color: 'var(--st)' }}>Исполнители</h2>
         <div style={{ flex: 1 }} />
-        <button className="btn btn-primary" onClick={() => setEditModal({ full_name: '', phone: '', zone: '' })}>
+        {canManage && <button className="btn btn-primary" onClick={() => setEditModal({ full_name: '', phone: '', zone: '' })}>
           + Добавить
-        </button>
+        </button>}
       </div>
 
       {isLoading && <div className="loading">Загрузка...</div>}
@@ -87,7 +89,7 @@ export function ExecutorList() {
                 <th>Зона</th>
                 <th>Статус</th>
                 <th>Telegram</th>
-                <th>Действия</th>
+                {canManage && <th>Действия</th>}
               </tr>
             </thead>
             <tbody>
@@ -103,10 +105,10 @@ export function ExecutorList() {
                     </span>
                   </td>
                   <td>{ex.telegram_id ? `@${ex.telegram_username || ex.telegram_id}` : '—'}</td>
-                  <td onClick={(e) => e.stopPropagation()}>
+                  {canManage && <td>
                     <div style={{ display: 'flex', gap: 4 }}>
                       <button className="btn btn-sm" onClick={() => setEditModal({ ...ex })}>Ред.</button>
-                      {user?.role === 'admin' && (
+                      {ex.has_web_account ? <span>Вход выдан</span> : (
                         <button className="btn btn-sm" onClick={() => setAccountExecutor(ex)}>Создать вход</button>
                       )}
                       <button className="btn btn-sm" onClick={() => inviteMut.mutate(ex.id)}
@@ -118,7 +120,7 @@ export function ExecutorList() {
                         <button className="btn btn-sm" onClick={() => statusMut.mutate({ id: ex.id, status: 'active' })}>Вкл.</button>
                       )}
                     </div>
-                  </td>
+                  </td>}
                 </tr>
               ))}
             </tbody>
@@ -137,6 +139,10 @@ export function ExecutorList() {
 
       {accountExecutor && <ExecutorAccountForm executor={accountExecutor} onClose={() => setAccountExecutor(null)}
         onCreated={(login) => {
+          qc.setQueryData<{ id: number; has_web_account?: boolean }[]>(queryKey, (rows) =>
+            rows?.map((row) => row.id === accountExecutor.id ? { ...row, has_web_account: true } : row),
+          );
+          void qc.invalidateQueries({ queryKey: ['executors'] });
           setAccountExecutor(null);
           toast({ title: `Создан аккаунт «${login}»`, type: 'success' });
         }} />}

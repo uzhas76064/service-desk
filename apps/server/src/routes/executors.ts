@@ -1,18 +1,39 @@
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import type { Executor } from '@service-desk/shared';
 import bcrypt from 'bcrypt';
 import { createExecutorSchema, executorAccountSchema, updateExecutorSchema, setExecutorStatusSchema } from '@service-desk/shared';
 import { getSession } from '../auth.js';
 import type { IExecutorRepo, IUserRepo } from '../repos/interfaces.js';
 
+function publicExecutor({ invite_token: _, ...executor }: Executor) {
+  return executor;
+}
+
 export function executorRoutes(app: FastifyInstance, repo: IExecutorRepo, users: IUserRepo) {
-  app.get('/api/executors', async () => repo.list());
+  async function canManage(req: FastifyRequest) {
+    const user = await users.getById(getSession(req).userId);
+    return user?.active === true && user.role === 'admin';
+  }
 
-  app.post<{ Params: { id: string } }>('/api/executors/:id/account', async (req, reply) => {
-    const admin = await users.getById(getSession(req).userId);
-    if (!admin?.active || admin.role !== 'admin') {
-      return reply.status(403).send({ error: 'Доступно только администратору' });
-    }
+  const adminOnly = {
+    async preHandler(req: FastifyRequest, reply: FastifyReply) {
+      if (!(await canManage(req))) {
+        return reply.status(403).send({ error: 'Доступно только администратору' });
+      }
+    },
+  };
 
+  app.get('/api/executors', async (req) => {
+    const executors = await repo.list();
+    if (!(await canManage(req))) return executors.map(publicExecutor);
+    const accounts = await users.getExecutorAccountIds();
+    return executors.map((executor) => ({
+      ...publicExecutor(executor),
+      has_web_account: accounts.has(executor.id),
+    }));
+  });
+
+  app.post<{ Params: { id: string } }>('/api/executors/:id/account', adminOnly, async (req, reply) => {
     const { login, password } = executorAccountSchema.parse(req.body);
     const executor = await repo.getById(Number(req.params.id));
     if (!executor) return reply.status(404).send({ error: 'Исполнитель не найден' });
@@ -30,27 +51,27 @@ export function executorRoutes(app: FastifyInstance, repo: IExecutorRepo, users:
   app.get<{ Params: { id: string } }>('/api/executors/:id', async (req, reply) => {
     const result = await repo.getById(Number(req.params.id));
     if (!result) return reply.status(404).send({ error: 'Исполнитель не найден' });
-    return result;
+    return publicExecutor(result);
   });
 
-  app.post('/api/executors', async (req, reply) => {
+  app.post('/api/executors', adminOnly, async (req, reply) => {
     const data = createExecutorSchema.parse(req.body);
     return reply.status(201).send(await repo.create(data));
   });
 
-  app.put<{ Params: { id: string } }>('/api/executors/:id', async (req, reply) => {
+  app.put<{ Params: { id: string } }>('/api/executors/:id', adminOnly, async (req, reply) => {
     const data = updateExecutorSchema.parse(req.body);
     const result = await repo.update(Number(req.params.id), data);
     if (!result) return reply.status(404).send({ error: 'Исполнитель не найден' });
     return result;
   });
 
-  app.post<{ Params: { id: string } }>('/api/executors/:id/invite', async (req, reply) => {
+  app.post<{ Params: { id: string } }>('/api/executors/:id/invite', adminOnly, async (req) => {
     const result = await repo.createInvite(Number(req.params.id));
     return result;
   });
 
-  app.post<{ Params: { id: string } }>('/api/executors/:id/status', async (req, reply) => {
+  app.post<{ Params: { id: string } }>('/api/executors/:id/status', adminOnly, async (req, reply) => {
     const { status } = setExecutorStatusSchema.parse(req.body);
     const result = await repo.setStatus(Number(req.params.id), status);
     if (!result) return reply.status(404).send({ error: 'Исполнитель не найден' });
