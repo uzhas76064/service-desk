@@ -69,7 +69,7 @@ export function NaryadDetail() {
         <button className="btn" onClick={() => nav(`/naryads/new?copy=${n.id}`)}>Создать такой же</button>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 300px', gap: 12, alignItems: 'start' }}>
+      <div className="naryad-detail-grid">
         <NaryadInfo naryad={n} executor={executor} wtMap={wtMap} actorName={(event) => {
           if (event.actor_name) return event.actor_name;
           if (event.actor_type === 'executor') return executorMap.get(event.actor_id!)?.full_name ?? `Исполнитель №${event.actor_id}`;

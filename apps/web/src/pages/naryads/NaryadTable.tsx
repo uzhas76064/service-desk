@@ -27,7 +27,19 @@ function SortIcon({ col, sortBy, sortDir }: { col: SortBy; sortBy: SortBy; sortD
 
 export function NaryadTable({ groups, executorMap, executors, wtMap, sortBy, sortDir, onToggleSort, onRowClick, onAssign }: TableProps) {
   return (
-    <div className="table-wrap">
+    <div className="table-wrap naryad-table">
+      <div className="naryad-mobile-sort">
+        <label>Сортировка <select value={sortBy} onChange={(event) => onToggleSort(event.target.value as SortBy)}>
+          <option value="id">Номер</option>
+          <option value="org_name">Организация</option>
+          <option value="planned_date">Дата</option>
+          <option value="status">Статус</option>
+          {sortBy === 'created_at' && <option value="created_at">Создание</option>}
+        </select></label>
+        <button className="btn btn-sm" onClick={() => onToggleSort(sortBy)}>
+          {sortDir === 'asc' ? 'По возрастанию' : 'По убыванию'}
+        </button>
+      </div>
       <table>
         <thead>
           <tr>
@@ -71,7 +83,7 @@ function GroupRows({ label, items, executors, wtMap, onRowClick, onAssign }: {
   return (
     <>
       {label !== '__all__' && (
-        <tr>
+        <tr className="naryad-group-row">
           <td colSpan={9} style={{
             background: 'linear-gradient(#f9e0c8, #f2c9a5)',
             fontWeight: 'bold', fontStyle: 'italic', fontSize: 12, color: '#7a3f14',
@@ -82,9 +94,12 @@ function GroupRows({ label, items, executors, wtMap, onRowClick, onAssign }: {
         </tr>
       )}
       {items.map((r) => (
-        <tr key={r.id} onClick={() => onRowClick(r.id)}>
-          <td><strong>{r.id}</strong></td>
-          <td>
+        <tr className="naryad-order-row" key={r.id} onClick={() => onRowClick(r.id)}>
+          <td><button type="button" className="btn btn-sm naryad-id" onClick={(event) => {
+            event.stopPropagation();
+            onRowClick(r.id);
+          }} aria-label={`Открыть наряд №${r.id}`}>№{r.id}</button></td>
+          <td className="naryad-table-title">
             <div style={{ fontWeight: 600 }}>{r.org_name || r.title}</div>
             {r.org_name && r.title !== r.org_name && (
               <div style={{ fontSize: 11, color: '#8a7a6a', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
@@ -92,15 +107,16 @@ function GroupRows({ label, items, executors, wtMap, onRowClick, onAssign }: {
               </div>
             )}
           </td>
-          <td style={{ fontSize: 12 }}>{r.address || '—'}</td>
-          <td>{formatDate(r.planned_date)}</td>
-          <td>{r.planned_time?.slice(0, 5) || '—'}</td>
+          <td data-label="Адрес" style={{ fontSize: 12 }}>{r.address || '—'}</td>
+          <td data-label="Дата">{formatDate(r.planned_date)}</td>
+          <td data-label="Время">{r.planned_time?.slice(0, 5) || '—'}</td>
           <td>
             <StatusBadge status={r.status} />
             <PriorityBadge priority={r.priority} />
           </td>
-          <td onClick={(e) => e.stopPropagation()}>
+          <td data-label="Исполнитель" onClick={(e) => e.stopPropagation()}>
             <select
+              aria-label={`Исполнитель наряда №${r.id}`}
               style={{ fontSize: 12, padding: '2px 4px', border: '1px solid #dcb591', borderRadius: 3, width: '100%' }}
               value={r.executor_id || ''}
               onChange={(e) => {
@@ -114,7 +130,7 @@ function GroupRows({ label, items, executors, wtMap, onRowClick, onAssign }: {
               ))}
             </select>
           </td>
-          <td style={{ fontSize: 11 }}>
+          <td data-label="Виды работ" style={{ fontSize: 12 }}>
             {r.work_items?.map((wi: any) => wtMap.get(wi.work_type_id) || `#${wi.work_type_id}`).join(', ') || '—'}
           </td>
           <td><span className={`onsite-tag ${r.is_onsite ? 'onsite-yes' : 'onsite-no'}`}>{r.is_onsite ? 'Выезд' : 'Удал.'}</span></td>

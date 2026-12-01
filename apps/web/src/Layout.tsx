@@ -1,5 +1,6 @@
 import { NavLink, Outlet } from 'react-router';
 import { useAuth } from './auth.js';
+import { PwaControls } from './components/PwaControls.js';
 
 export function Layout() {
   const { user, logout } = useAuth();
@@ -10,8 +11,9 @@ export function Layout() {
         <div className="topbar-title">Наряды ККТ</div>
         <div className="topbar-spacer" />
         <div className="topbar-user">
-          {user?.full_name}
-          <button className="btn btn-sm" style={{ marginLeft: 8 }} onClick={logout}>Выход</button>
+          <span>{user?.full_name}</span>
+          <PwaControls />
+          <button className="btn btn-sm" onClick={logout}>Выход</button>
         </div>
       </div>
       <nav className="nav">

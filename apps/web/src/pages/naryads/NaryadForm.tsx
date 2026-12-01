@@ -177,7 +177,7 @@ export function NaryadForm() {
       )}
 
       <form onSubmit={handleSubmit(onSubmit)}>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, alignItems: 'start' }}>
+        <div className="naryad-form-grid">
           <div className="card">
             <div className="form-group">
               <label className="form-label">Описание *</label>

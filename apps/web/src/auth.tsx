@@ -2,6 +2,7 @@ import { createContext, useContext, useState, useEffect } from 'react';
 import type { ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { api } from './api.js';
+import { disablePush } from './pwa.js';
 
 import type { SessionUser as AuthUser } from '@service-desk/shared';
 
@@ -33,6 +34,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   async function logout() {
+    await disablePush().catch(() => {});
     await api.auth.logout();
     queryClient.clear();
     setUser(null);

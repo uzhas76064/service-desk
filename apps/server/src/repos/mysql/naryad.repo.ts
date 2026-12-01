@@ -6,6 +6,7 @@ import type {
 import { calendarDate, canTransition, needsExecutor, normalizePhone } from '@service-desk/shared';
 import type { INaryadRepo, Actor } from '../interfaces.js';
 import { VersionConflictError, InvalidTransitionError, NaryadInputError, NaryadNotFoundError } from '../errors.js';
+import { enqueueOrderPush } from '../../push/queue.js';
 
 export class MysqlNaryadRepo implements INaryadRepo {
   constructor(private pool: Pool) {}
@@ -298,7 +299,7 @@ export class MysqlNaryadRepo implements INaryadRepo {
         event_type: 'status_change',
         from_status: n.status,
         to_status: status,
-        changes: null,
+        changes: status === 'new' && n.executor_id != null ? { executor_id: { old: n.executor_id, new: null } } : null,
         comment: extra.comment ?? null,
       });
 
@@ -405,6 +406,7 @@ export class MysqlNaryadRepo implements INaryadRepo {
       [event.naryad_id, event.actor_type, event.actor_id, event.event_type,
        event.from_status, event.to_status, event.changes ? JSON.stringify(event.changes) : null, event.comment],
     );
+    await enqueueOrderPush(conn, event);
   }
 
   private async withItemsBatch(naryads: Naryad[]): Promise<NaryadWithItems[]> {

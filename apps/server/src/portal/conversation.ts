@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { publicStatus } from './adapter.js';
+import { enqueueCustomerReply } from '../push/queue.js';
 import { z } from 'zod';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { Pool } from 'mysql2/promise';
@@ -70,6 +71,7 @@ export function conversation(
         'UPDATE portal_requests SET waiting=?,status=?,updated=UTC_TIMESTAMP(3) WHERE id=?',
         [waiting, status, r.id],
       );
+      if (!staff && r.ticket) await enqueueCustomerReply(db, r.ticket);
       return { ok: true };
     });
   });

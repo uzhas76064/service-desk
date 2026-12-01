@@ -22,6 +22,13 @@ export class ApiError extends Error {
 }
 
 export const api = {
+  push: {
+    config: () => request<{ publicKey: string | null }>('/push/config'),
+    subscribe: (data: PushSubscriptionJSON) =>
+      request<{ ok: boolean }>('/push/subscription', { method: 'POST', body: JSON.stringify(data) }),
+    unsubscribe: (endpoint: string) =>
+      request<{ ok: boolean }>('/push/subscription', { method: 'DELETE', body: JSON.stringify({ endpoint }) }),
+  },
   organizations: {
     list: () => request<Organization[]>('/organizations'),
     create: (name: string) =>

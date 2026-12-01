@@ -1,6 +1,8 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
+import { registerPwa } from './pwa.js';
 const isPortal = /^\/portal(?:\/|$)/.test(window.location.pathname);
+if (!isPortal) void registerPwa();
 const Root = React.lazy(async () =>
   isPortal
     ? { default: (await import('./portal/Portal.js')).Portal }

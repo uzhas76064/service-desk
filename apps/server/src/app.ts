@@ -17,6 +17,7 @@ import { workTypeRoutes } from './routes/work-types.js';
 import { templateRoutes } from './routes/templates.js';
 import { authRoutes } from './routes/auth.js';
 import { importRoutes } from './routes/import.js';
+import { pushRoutes } from './push/routes.js';
 import { ImportService } from './services/import.service.js';
 import { MysqlImportBatchRepo } from './repos/mysql/import-batch.repo.js';
 import { getPool } from './db.js';
@@ -37,7 +38,7 @@ declare module 'fastify' {
   }
 }
 
-export async function buildApp(opts?: { repo?: 'memory' | 'mysql'; portalWorker?: boolean; serveWeb?: boolean }) {
+export async function buildApp(opts?: { repo?: 'memory' | 'mysql'; portalWorker?: boolean; serveWeb?: boolean; pushWorker?: boolean }) {
   requireProductionSecret();
   const repoMode = opts?.repo ?? (process.env.REPO === 'memory' ? 'memory' : process.env.DB_HOST ? 'mysql' : 'memory');
   const app = Fastify({ logger: false });
@@ -105,6 +106,7 @@ export async function buildApp(opts?: { repo?: 'memory' | 'mysql'; portalWorker?
   workTypeRoutes(app, workTypeRepo);
   templateRoutes(app, templateRepo);
   importRoutes(app, importService, importBatchRepo);
+  pushRoutes(app, repoMode === 'mysql' ? getPool() : undefined, opts?.pushWorker);
 
   if (process.env.PORTAL_ADAPTER) {
     const mode = process.env.PORTAL_ADAPTER;

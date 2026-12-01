@@ -1,0 +1,15 @@
+{
+  "id": "/",
+  "name": "Наряды ККТ",
+  "short_name": "Наряды ККТ",
+  "lang": "ru",
+  "start_url": "/naryads",
+  "scope": "/",
+  "display": "standalone",
+  "theme_color": "#8a4a1c",
+  "background_color": "#fce9d8",
+  "icons": [
+    { "src": "/icons/pwa-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/pwa-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
