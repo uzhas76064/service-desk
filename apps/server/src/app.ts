@@ -18,6 +18,7 @@ import { templateRoutes } from './routes/templates.js';
 import { authRoutes } from './routes/auth.js';
 import { importRoutes } from './routes/import.js';
 import { pushRoutes } from './push/routes.js';
+import { inboxRoutes } from './push/inbox.js';
 import { ImportService } from './services/import.service.js';
 import { MysqlImportBatchRepo } from './repos/mysql/import-batch.repo.js';
 import { getPool } from './db.js';
@@ -107,6 +108,7 @@ export async function buildApp(opts?: { repo?: 'memory' | 'mysql'; portalWorker?
   templateRoutes(app, templateRepo);
   importRoutes(app, importService, importBatchRepo);
   pushRoutes(app, repoMode === 'mysql' ? getPool() : undefined, opts?.pushWorker);
+  inboxRoutes(app, repoMode === 'mysql' ? getPool() : undefined);
 
   if (process.env.PORTAL_ADAPTER) {
     const mode = process.env.PORTAL_ADAPTER;

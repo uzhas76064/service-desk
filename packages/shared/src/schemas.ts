@@ -65,6 +65,7 @@ const sortBySchema = z.enum(['id', 'planned_date', 'status', 'org_name', 'create
 const sortDirSchema = z.enum(['asc', 'desc']).default('asc');
 
 export const listNaryadsSchema = z.object({
+  scope: z.enum(['current', 'mine']).optional(),
   status: naryadStatusSchema.optional(),
   executor_id: z.coerce.number().int().positive().optional(),
   is_onsite: queryBoolean.optional(),

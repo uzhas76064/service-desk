@@ -20,6 +20,17 @@ export function pushRoutes(app: FastifyInstance, pool?: Pool, startWorker = true
     publicKey: getSession(req).executorId ? credentials?.publicKey ?? null : null,
   }));
   if (!pool) return;
+  app.post('/api/push/subscription/status', async (req, reply) => {
+    const user = getSession(req);
+    if (!user.executorId || !credentials) return { subscribed: false };
+    const { endpoint: url } = z.object({ endpoint }).parse(req.body);
+    reply.header('Cache-Control', 'no-store');
+    const [rows] = await pool.query(
+      'SELECT 1 FROM web_push_subscriptions WHERE user_id = ? AND endpoint_hash = UNHEX(SHA2(?, 256))',
+      [user.userId, url],
+    );
+    return { subscribed: Array.isArray(rows) && rows.length > 0 };
+  });
   app.post('/api/push/subscription', async (req, reply) => {
     const user = getSession(req);
     if (!user.executorId || !credentials) return reply.code(403).send({ error: 'Уведомления недоступны для этой учётной записи' });

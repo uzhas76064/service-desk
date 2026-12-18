@@ -3,7 +3,7 @@ import { expect, it } from 'vitest';
 import { buildApp } from '../app.js';
 import { extractCookie, loginAsAdmin } from '../test-utils.js';
 
-it('исполнитель входит, создаёт наряд и может взять его только один раз', async () => {
+it('исполнитель входит и может взять свободный наряд только один раз', async () => {
   const app = await buildApp({ repo: 'memory' });
   try {
     const admin = { cookie: await loginAsAdmin(app) };
@@ -46,10 +46,10 @@ it('исполнитель входит, создаёт наряд и может
     expect(profile).not.toHaveProperty('has_web_account');
 
     const order = await app.inject({
-      method: 'POST', url: '/api/naryads', headers, payload: { title: 'Проверка самоназначения' },
+      method: 'POST', url: '/api/naryads', headers: admin, payload: { title: 'Проверка самоназначения' },
     });
     expect(order.statusCode).toBe(201);
-    expect(order.json().created_by).toBe(created.json().id);
+    expect(order.json().created_by).toBe(1);
     const orderUrl = `/api/naryads/${order.json().id}`;
     const claim = () => app.inject({ method: 'POST', url: `${orderUrl}/grab-self`, headers });
     const attempts = await Promise.all([claim(), claim()]);

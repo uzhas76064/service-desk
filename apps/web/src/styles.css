@@ -362,6 +362,9 @@ tbody tr:hover td { background: var(--row-hover); cursor: pointer; }
 .confirm-text { margin-bottom: 12px; font-size: 14px; }
 
 .pwa-hint { font-size: 12px; }
+.order-notifications { list-style: none; padding: 0; max-height: 55vh; overflow-y: auto; }
+.order-notifications li { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--gd); }
+.order-notifications li span { color: var(--st); font-weight: 600; }
 .topbar-user { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .naryad-mobile-sort { display: none; }
 .naryad-detail-grid, .naryad-form-grid { display: grid; gap: 12px; align-items: start; }

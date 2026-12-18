@@ -25,14 +25,16 @@ function AuthGate() {
       <Route element={<Layout />}>
         <Route index element={<Navigate to="/naryads" replace />} />
         <Route path="naryads" element={<NaryadList />} />
-        <Route path="naryads/new" element={<NaryadForm />} />
+        <Route path="naryads/new" element={user.executor_id == null ? <NaryadForm /> : <Navigate to="/naryads" replace />} />
+        <Route path="my-naryads" element={user.executor_id != null
+          ? <NaryadList key="mine" mine /> : <Navigate to="/naryads" replace />} />
         <Route path="naryads/:id" element={<NaryadDetail />} />
         <Route path="naryads/:id/edit" element={<NaryadForm />} />
         <Route path="executors" element={<ExecutorList />} />
         <Route path="organizations" element={<OrganizationList />} />
         <Route path="work-types" element={<WorkTypeList />} />
         <Route path="templates" element={<TemplateList />} />
-        <Route path="import" element={<ImportPage />} />
+        <Route path="import" element={user.executor_id == null ? <ImportPage /> : <Navigate to="/naryads" replace />} />
       </Route>
     </Routes>
   );

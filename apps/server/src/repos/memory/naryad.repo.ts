@@ -1,9 +1,9 @@
 import type {
   Naryad, NaryadWithItems, NaryadDetail, NaryadEvent, NaryadWorkItem, NaryadPhoto,
-  CreateNaryad, UpdateNaryad, ListNaryadsFilter, NaryadStatus, WorkItemInput, PaginatedResult,
+  CreateNaryad, UpdateNaryad, NaryadStatus, WorkItemInput, PaginatedResult,
 } from '@service-desk/shared';
 import { calendarDate, canTransition, needsExecutor, normalizePhone } from '@service-desk/shared';
-import type { INaryadRepo, Actor } from '../interfaces.js';
+import type { INaryadRepo, Actor, NaryadListFilter } from '../interfaces.js';
 import { VersionConflictError, InvalidTransitionError, NaryadInputError, NaryadNotFoundError } from '../errors.js';
 import * as fix from '../fixtures.js';
 
@@ -19,10 +19,18 @@ export class MemoryNaryadRepo implements INaryadRepo {
   private nextEvId = fix.naryadEvents.length + 1;
   private nextPhId = 1;
 
-  async list(filter: ListNaryadsFilter): Promise<PaginatedResult<NaryadWithItems>> {
+  async list(filter: NaryadListFilter): Promise<PaginatedResult<NaryadWithItems>> {
     let rows = [...this.naryads];
 
     if (filter.status) rows = rows.filter((r) => r.status === filter.status);
+    if (filter.statuses?.length) rows = rows.filter((r) => filter.statuses!.includes(r.status));
+    if (filter.period) {
+      const { from, to } = filter.period;
+      rows = rows.filter((r) => {
+        const date = r.planned_date ?? calendarDate(new Date(r.created_at));
+        return date >= from && date < to;
+      });
+    }
     if (filter.executor_id) rows = rows.filter((r) => r.executor_id === filter.executor_id);
     if (filter.is_onsite !== undefined) rows = rows.filter((r) => r.is_onsite === filter.is_onsite);
     if (filter.date_from) rows = rows.filter((r) => r.planned_date && r.planned_date >= filter.date_from!);

@@ -1,6 +1,7 @@
 import { NavLink, Outlet } from 'react-router';
 import { useAuth } from './auth.js';
 import { PwaControls } from './components/PwaControls.js';
+import { OrderNotifications } from './components/OrderNotifications.js';
 
 export function Layout() {
   const { user, logout } = useAuth();
@@ -12,17 +13,19 @@ export function Layout() {
         <div className="topbar-spacer" />
         <div className="topbar-user">
           <span>{user?.full_name}</span>
+          {user?.executor_id != null && <OrderNotifications key={user.id} userId={user.id} />}
           <PwaControls />
           <button className="btn btn-sm" onClick={logout}>Выход</button>
         </div>
       </div>
       <nav className="nav">
         <NavLink to="/naryads" className={({ isActive }) => isActive ? 'active' : ''}>Наряды</NavLink>
+        {user?.executor_id != null && <NavLink to="/my-naryads">Мои наряды</NavLink>}
         <NavLink to="/executors" className={({ isActive }) => isActive ? 'active' : ''}>Исполнители</NavLink>
         <NavLink to="/organizations" className={({ isActive }) => isActive ? 'active' : ''}>Организации</NavLink>
         <NavLink to="/work-types" className={({ isActive }) => isActive ? 'active' : ''}>Виды работ</NavLink>
         <NavLink to="/templates" className={({ isActive }) => isActive ? 'active' : ''}>Шаблоны</NavLink>
-        <NavLink to="/import" className={({ isActive }) => isActive ? 'active' : ''}>Импорт</NavLink>
+        {user?.executor_id == null && <NavLink to="/import" className={({ isActive }) => isActive ? 'active' : ''}>Импорт</NavLink>}
       </nav>
       <div className="page">
         <Outlet />

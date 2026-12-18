@@ -1,12 +1,12 @@
-import type { CreateNaryad, UpdateNaryad, ChangeStatus, ListNaryadsFilter, NaryadStatus } from '@service-desk/shared';
+import type { CreateNaryad, UpdateNaryad, ChangeStatus, NaryadStatus } from '@service-desk/shared';
 import { canTransition } from '@service-desk/shared';
 import type { INaryadRepo } from '../repos/interfaces.js';
-import type { Actor } from '../repos/interfaces.js';
+import type { Actor, NaryadListFilter } from '../repos/interfaces.js';
 
 export class NaryadService {
   constructor(private repo: INaryadRepo) {}
 
-  list(filter: ListNaryadsFilter) {
+  list(filter: NaryadListFilter) {
     return this.repo.list(filter);
   }
 

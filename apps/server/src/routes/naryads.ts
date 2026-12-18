@@ -1,9 +1,10 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import {
   createNaryadSchema, updateNaryadSchema, changeStatusSchema, listNaryadsSchema, grabNaryadSchema,
+  currentNaryadPeriod,
 } from '@service-desk/shared';
 import type { NaryadService } from '../services/naryad.service.js';
-import { getSession } from '../auth.js';
+import { getSession, requireOrderCreator } from '../auth.js';
 import type { IUserRepo } from '../repos/interfaces.js';
 
 function getActor(req: FastifyRequest) {
@@ -13,7 +14,13 @@ function getActor(req: FastifyRequest) {
 
 export function naryadRoutes(app: FastifyInstance, service: NaryadService, users: IUserRepo) {
   app.get('/api/naryads', async (req, reply) => {
-    const filter = listNaryadsSchema.parse(req.query);
+    const { scope, ...filter } = listNaryadsSchema.parse(req.query);
+    if (scope === 'mine') {
+      const executorId = getSession(req).executorId;
+      if (executorId == null) return reply.code(403).send({ error: 'К аккаунту не привязан исполнитель' });
+      return service.list({ ...filter, executor_id: executorId, statuses: ['accepted', 'in_progress'] });
+    }
+    if (scope === 'current') return service.list({ ...filter, period: currentNaryadPeriod() });
     return service.list(filter);
   });
 
@@ -36,7 +43,7 @@ export function naryadRoutes(app: FastifyInstance, service: NaryadService, users
     };
   });
 
-  app.post('/api/naryads', async (req, reply) => {
+  app.post('/api/naryads', { preHandler: requireOrderCreator }, async (req, reply) => {
     const data = createNaryadSchema.parse(req.body);
     const result = await service.create(data, getActor(req));
     return reply.status(201).send(result);

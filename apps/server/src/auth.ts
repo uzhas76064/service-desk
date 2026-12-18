@@ -75,3 +75,9 @@ export async function requireAdmin(req: FastifyRequest, reply: FastifyReply) {
     return reply.status(403).send({ error: 'Доступно только администратору' });
   }
 }
+
+export async function requireOrderCreator(req: FastifyRequest, reply: FastifyReply) {
+  if (getSession(req).executorId != null) {
+    return reply.code(403).send({ error: 'Исполнители не могут создавать наряды' });
+  }
+}

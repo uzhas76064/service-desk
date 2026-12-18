@@ -1,5 +1,12 @@
 import type { Organization, OrganizationAddress } from '@service-desk/shared';
 
+interface OrderNotification {
+  id: number;
+  naryad_id: number;
+  kind: 'new' | 'assigned';
+  is_read: number;
+}
+
 const BASE = '/api';
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
@@ -22,8 +29,17 @@ export class ApiError extends Error {
 }
 
 export const api = {
+  notifications: {
+    list: () => request<{ items: OrderNotification[]; unread: number }>('/order-notifications'),
+    read: (through: number) => request<{ ok: boolean }>('/order-notifications/read', {
+      method: 'POST', body: JSON.stringify({ through }),
+    }),
+  },
   push: {
     config: () => request<{ publicKey: string | null }>('/push/config'),
+    subscriptionStatus: (endpoint: string) => request<{ subscribed: boolean }>('/push/subscription/status', {
+      method: 'POST', body: JSON.stringify({ endpoint }),
+    }),
     subscribe: (data: PushSubscriptionJSON) =>
       request<{ ok: boolean }>('/push/subscription', { method: 'POST', body: JSON.stringify(data) }),
     unsubscribe: (endpoint: string) =>

@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import multipart from '@fastify/multipart';
 import { ImportInputError, ImportService } from '../services/import.service.js';
 import type { IImportBatchRepo } from '../repos/interfaces.js';
-import { getSession } from '../auth.js';
+import { getSession, requireOrderCreator } from '../auth.js';
 import { z } from 'zod';
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
@@ -23,7 +23,7 @@ export function importRoutes(app: FastifyInstance, importService: ImportService,
     }
   });
 
-  app.post('/api/import/run', async (req, reply) => {
+  app.post('/api/import/run', { preHandler: requireOrderCreator }, async (req, reply) => {
     const file = await req.file();
     if (!file) return reply.status(400).send({ error: 'Файл не загружен' });
 

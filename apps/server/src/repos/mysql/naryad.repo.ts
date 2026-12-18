@@ -1,21 +1,31 @@
 import type { Pool, PoolConnection, RowDataPacket, ResultSetHeader } from 'mysql2/promise';
 import type {
   Naryad, NaryadWithItems, NaryadDetail, NaryadEvent, NaryadWorkItem, NaryadPhoto,
-  CreateNaryad, UpdateNaryad, ListNaryadsFilter, NaryadStatus, WorkItemInput, PaginatedResult,
+  CreateNaryad, UpdateNaryad, NaryadStatus, WorkItemInput, PaginatedResult,
 } from '@service-desk/shared';
 import { calendarDate, canTransition, needsExecutor, normalizePhone } from '@service-desk/shared';
-import type { INaryadRepo, Actor } from '../interfaces.js';
+import type { INaryadRepo, Actor, NaryadListFilter } from '../interfaces.js';
 import { VersionConflictError, InvalidTransitionError, NaryadInputError, NaryadNotFoundError } from '../errors.js';
 import { enqueueOrderPush } from '../../push/queue.js';
 
 export class MysqlNaryadRepo implements INaryadRepo {
   constructor(private pool: Pool) {}
 
-  async list(filter: ListNaryadsFilter): Promise<PaginatedResult<NaryadWithItems>> {
+  async list(filter: NaryadListFilter): Promise<PaginatedResult<NaryadWithItems>> {
     const where: string[] = ['1=1'];
     const params: unknown[] = [];
 
     if (filter.status) { where.push('n.status = ?'); params.push(filter.status); }
+    if (filter.statuses?.length) {
+      where.push(`n.status IN (${filter.statuses.map(() => '?').join(', ')})`);
+      params.push(...filter.statuses);
+    }
+    if (filter.period) {
+      where.push(`((n.planned_date >= ? AND n.planned_date < ?) OR
+        (n.planned_date IS NULL AND n.created_at >= CAST(? AS DATETIME) AND n.created_at < CAST(? AS DATETIME)))`);
+      const { from, to } = filter.period;
+      params.push(from, to, `${from} 00:00:00+03:00`, `${to} 00:00:00+03:00`);
+    }
     if (filter.executor_id) { where.push('n.executor_id = ?'); params.push(filter.executor_id); }
     if (filter.is_onsite !== undefined) { where.push('n.is_onsite = ?'); params.push(filter.is_onsite ? 1 : 0); }
     if (filter.date_from) { where.push('n.planned_date >= ?'); params.push(filter.date_from); }

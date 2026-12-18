@@ -4,23 +4,26 @@ import type { FilterParams } from '../../hooks.js';
 interface Props {
   fp: FilterParams;
   executors: any[];
+  mine: boolean;
 }
 
-export function NaryadFilters({ fp, executors }: Props) {
+export function NaryadFilters({ fp, executors, mine }: Props) {
+  const statuses = Object.entries(STATUS_LABELS)
+    .filter(([status]) => !mine || status === 'accepted' || status === 'in_progress');
   return (
     <div className="filters">
       <select value={fp.get('status')} onChange={(e) => fp.set({ status: e.target.value, page: '1' })}>
         <option value="">Все статусы</option>
-        {Object.entries(STATUS_LABELS).map(([k, v]) => (
+        {statuses.map(([k, v]) => (
           <option key={k} value={k}>{v}</option>
         ))}
       </select>
-      <select value={fp.get('executor_id')} onChange={(e) => fp.set({ executor_id: e.target.value, page: '1' })}>
+      {!mine && <select value={fp.get('executor_id')} onChange={(e) => fp.set({ executor_id: e.target.value, page: '1' })}>
         <option value="">Все исполнители</option>
         {executors.map((e: any) => (
           <option key={e.id} value={e.id}>{e.full_name}</option>
         ))}
-      </select>
+      </select>}
       <select value={fp.get('is_onsite')} onChange={(e) => fp.set({ is_onsite: e.target.value, page: '1' })}>
         <option value="">Выезд/удалённо</option>
         <option value="true">Выезд</option>

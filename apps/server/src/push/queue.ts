@@ -1,6 +1,7 @@
 import type { Pool, PoolConnection, RowDataPacket } from 'mysql2/promise';
 import type { NaryadEvent } from '@service-desk/shared';
 import { pushCredentials, pushEndpoint, sendPush } from './protocol.js';
+import { enqueueInbox } from './inbox.js';
 
 type Event = Omit<NaryadEvent, 'id' | 'created_at'>;
 
@@ -16,6 +17,7 @@ export async function enqueueOrderPush(db: PoolConnection, event: Event) {
     : event.to_status === 'in_progress' ? 'in_progress'
     : event.event_type === 'updated' ? 'updated' : null;
   if (!kind) return;
+  if (kind === 'new' || kind === 'assigned') await enqueueInbox(db, event.naryad_id, broadcast);
   await db.execute(
     `INSERT INTO web_push_jobs (subscription_id, recipient_id, naryad_id, kind, due_at, expires_at)
      SELECT s.id, u.id, n.id,

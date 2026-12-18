@@ -12,8 +12,13 @@ export interface Actor {
   id: number | null;
 }
 
+export type NaryadListFilter = Omit<ListNaryadsFilter, 'scope'> & {
+  statuses?: readonly NaryadStatus[];
+  period?: { from: string; to: string };
+};
+
 export interface INaryadRepo {
-  list(filter: ListNaryadsFilter): Promise<PaginatedResult<NaryadWithItems>>;
+  list(filter: NaryadListFilter): Promise<PaginatedResult<NaryadWithItems>>;
   getById(id: number): Promise<NaryadDetail | null>;
   create(data: CreateNaryad, actor: Actor, portalKey?: string, importBatchId?: number): Promise<NaryadDetail>;
   update(id: number, data: UpdateNaryad, actor: Actor): Promise<NaryadDetail>;
