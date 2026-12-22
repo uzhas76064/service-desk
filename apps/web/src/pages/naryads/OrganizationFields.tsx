@@ -20,7 +20,7 @@ export function OrganizationFields({ organizations, clientId, address, register,
   return (
     <>
       <div className="form-group">
-        <label className="form-label" htmlFor={id + '-organization'}>Организация</label>
+        <label className="form-label" htmlFor={id + '-organization'}>Организация*</label>
         <select id={id + '-organization'} className="form-input" value={organization?.id ?? ''}
           onChange={(event) => {
             const next = organizations.find((entry) => String(entry.id) === event.target.value);

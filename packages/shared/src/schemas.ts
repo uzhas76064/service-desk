@@ -26,7 +26,7 @@ const calendarDateSchema = z.string().refine(isCalendarDate, 'Укажите к�
 const queryBoolean = z.union([z.boolean(), z.enum(['true', 'false']).transform((value) => value === 'true')]);
 
 export const createNaryadSchema = z.object({
-  title: z.string().trim().min(1, 'Название обязательно').max(500),
+  title: z.string().trim().max(500).nullish(),
   org_name: z.string().max(255).nullish(),
   address: z.string().max(500).nullish(),
   contacts_raw: z.string().nullish(),
