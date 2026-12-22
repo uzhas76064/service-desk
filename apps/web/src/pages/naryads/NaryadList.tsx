@@ -91,7 +91,7 @@ export function NaryadList({ mine = false }: { mine?: boolean }) {
   return (
     <div>
       {mine ? <h2>Мои наряды</h2> : (
-        <p>Период с {formatDate(period.from)} по 31.12.{Number(period.to.slice(0, 4)) - 1}</p>
+        <h2>Все наряды</h2>
       )}
       <div className="toolbar">
         <input
