@@ -108,8 +108,8 @@ function GroupRows({ label, items, executors, wtMap, onRowClick, onAssign }: {
             )}
           </td>
           <td data-label="Адрес" style={{ fontSize: 12 }}>{r.address || '—'}</td>
-          <td data-label="Дата">{formatDate(r.planned_date)}</td>
-          <td data-label="Время">{r.planned_time?.slice(0, 5) || '—'}</td>
+          <td data-label="Дата"><strong>{formatDate(r.planned_date)}</strong></td>
+          <td data-label="Время"><strong>{r.planned_time?.slice(0, 5) || '—'}</strong></td>
           <td>
             <StatusBadge status={r.status} />
             <PriorityBadge priority={r.priority} />
