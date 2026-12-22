@@ -13,7 +13,7 @@ export function WorkItemsEditor({ fields, append, remove, register, workTypes }:
   return (
     <div className="card" style={{ marginTop: 8 }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
-        <span style={{ fontWeight: 600, fontSize: 13 }}>Виды работ</span>
+        <span style={{ fontWeight: 600, fontSize: 13 }}>Виды работ *</span>
         <button type="button" className="btn btn-sm"
           onClick={() => append({ work_type_id: '', qty: 1 })}>+ Добавить</button>
       </div>

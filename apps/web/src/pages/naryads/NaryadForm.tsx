@@ -180,8 +180,8 @@ export function NaryadForm() {
         <div className="naryad-form-grid">
           <div className="card">
             <div className="form-group">
-              <label className="form-label">Описание *</label>
-              <input className="form-input" {...register('title', { required: 'Обязательное поле' })} />
+              <label className="form-label">Описание</label>
+              <input className="form-input" {...register('title')} />
               {errors.title && <div className="form-error">{errors.title.message}</div>}
             </div>
             {directory.error && <p role="alert">Справочник организаций недоступен. Можно ввести данные вручную.</p>}
@@ -193,7 +193,7 @@ export function NaryadForm() {
                 <input className="form-input" {...register('contact_name')} />
               </div>
               <div className="form-group">
-                <label className="form-label">Телефон</label>
+                <label className="form-label">Телефон *</label>
                 <input className="form-input" {...register('phone')} placeholder="+7..." />
               </div>
             </div>
