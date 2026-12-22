@@ -1,5 +1,6 @@
-import { formatDate } from '../../utils.js';
 import type { NaryadEvent } from '@service-desk/shared';
+import { NaryadHistory } from './NaryadHistory.tsx';
+import { NaryadDetails } from './NaryadDetails.tsx';
 
 interface Props {
   naryad: any;
@@ -12,25 +13,7 @@ export function NaryadInfo({ naryad: n, executor, wtMap, actorName }: Props) {
   return (
     <div>
       <div className="card">
-        <div className="kv">
-          <div className="kv-label">Организация</div><div className="kv-value">{n.org_name || '—'}</div>
-          <div className="kv-label">Описание</div><div className="kv-value">{n.title}</div>
-          <div className="kv-label">Адрес</div><div className="kv-value">{n.address || '—'}</div>
-          <div className="kv-label">Контакт</div><div className="kv-value">{n.contact_name || '—'}</div>
-          <div className="kv-label">Телефон</div>
-          <div className="kv-value">
-            {n.phone ? <a href={`tel:${n.phone}`}>{n.phone}</a> : '—'}
-            {n.phone_extra && <span style={{ marginLeft: 8, fontSize: 12 }}>{n.phone_extra}</span>}
-          </div>
-          <div className="kv-label">Дата</div><div className="kv-value">{formatDate(n.planned_date)}</div>
-          <div className="kv-label">Время</div><div className="kv-value">{n.planned_time?.slice(0, 5) || '—'}</div>
-          <div className="kv-label">Выезд</div><div className="kv-value">{n.is_onsite ? 'Да' : 'Нет (удалённо)'}</div>
-          <div className="kv-label">В расчёт</div><div className="kv-value">{n.in_settlement ? 'Да' : 'Нет'}</div>
-          <div className="kv-label">Исполнитель</div>
-          <div className="kv-value">{executor ? executor.full_name : '— не назначен —'}</div>
-          {n.kkt_model && <><div className="kv-label">Модель ККТ</div><div className="kv-value">{n.kkt_model}</div></>}
-          {n.kkt_serial && <><div className="kv-label">Серийный №</div><div className="kv-value">{n.kkt_serial}</div></>}
-        </div>
+        <NaryadDetails naryad={n} executor={executor}/>
 
         {n.description && (
           <>
@@ -74,23 +57,7 @@ export function NaryadInfo({ naryad: n, executor, wtMap, actorName }: Props) {
           </table>
         </div>
       )}
-
-      {n.events?.length > 0 && (
-        <div className="card" style={{ marginTop: 8 }}>
-          <div className="section-title" style={{ margin: '0 0 6px', border: 0, padding: 0 }}>История</div>
-          <ul className="timeline">
-            {[...n.events].reverse().map((ev: any) => (
-              <li key={ev.id}>
-                <strong>{ev.event_type}</strong>
-                {ev.from_status && <> {ev.from_status} → {ev.to_status}</>}
-                <div>Автор: {ev.actor_id != null ? actorName(ev) : ev.actor_type === 'system' ? 'Система' : 'Не указан'}</div>
-                {ev.comment && <div style={{ fontSize: 12 }}>{ev.comment}</div>}
-                <div className="time">{new Date(ev.created_at).toLocaleString('ru')}</div>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+     <NaryadHistory actorName={actorName} events={n.events}/>
     </div>
   );
 }
