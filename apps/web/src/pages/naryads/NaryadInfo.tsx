@@ -1,11 +1,11 @@
-import type { NaryadEvent } from '@service-desk/shared';
+import type { NaryadEvent, NaryadDetail, PublicExecutor, WorkType } from '@service-desk/shared';
 import { NaryadHistory } from './NaryadHistory.tsx';
 import { NaryadDetails } from './NaryadDetails.tsx';
 
 interface Props {
-  naryad: any;
-  executor: any;
-  wtMap: Map<number, any>;
+  naryad: NaryadDetail;
+  executor: PublicExecutor | null | undefined;
+  wtMap: Map<number, WorkType>;
   actorName: (event: NaryadEvent) => string | undefined;
 }
 
@@ -43,7 +43,7 @@ export function NaryadInfo({ naryad: n, executor, wtMap, actorName }: Props) {
           <table>
             <thead><tr><th>Вид работ</th><th style={{ width: 60 }}>Кол-во</th><th style={{ width: 80 }}>Коэфф.</th></tr></thead>
             <tbody>
-              {n.work_items.map((wi: any) => {
+              {n.work_items.map((wi) => {
                 const wt = wtMap.get(wi.work_type_id);
                 return (
                   <tr key={wi.id}>

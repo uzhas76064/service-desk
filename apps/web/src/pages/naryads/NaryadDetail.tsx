@@ -1,3 +1,4 @@
+import type { ChangeStatus } from '@service-desk/shared';
 import { useLocation, useParams, useNavigate } from 'react-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../api.js';
@@ -25,7 +26,7 @@ export function NaryadDetail() {
   const { data: workTypes } = useQuery({ queryKey: ['work-types'], queryFn: api.workTypes.list });
 
   const statusMut = useMutation({
-    mutationFn: (data: any) => api.naryads.changeStatus(Number(id), data),
+    mutationFn: (data: ChangeStatus) => api.naryads.changeStatus(Number(id), data),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['naryad', id] });
       qc.invalidateQueries({ queryKey: ['naryads'] });
@@ -54,8 +55,8 @@ export function NaryadDetail() {
   if (!naryad) return <div className="empty">Наряд не найден</div>;
 
   const n = naryad;
-  const executorMap = new Map((executors || []).map((e: any) => [e.id, e]));
-  const wtMap = new Map((workTypes || []).map((w: any) => [w.id, w]));
+  const executorMap = new Map((executors || []).map((e) => [e.id, e]));
+  const wtMap = new Map((workTypes || []).map((w) => [w.id, w]));
   const executor = n.executor_id ? executorMap.get(n.executor_id) : null;
 
   return (

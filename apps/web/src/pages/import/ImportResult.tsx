@@ -1,5 +1,6 @@
+import type { ImportBatch } from '@service-desk/shared';
 interface Props {
-  result: any;
+  result: ImportBatch;
   onReset: () => void;
 }
 
@@ -26,7 +27,7 @@ export function ImportResult({ result, onReset }: Props) {
               </tr>
             </thead>
             <tbody>
-              {result.errors.map((e: any, i: number) => (
+              {result.errors.map((e, i) => (
                 <tr key={i}>
                   <td>{e.row}</td>
                   <td>{e.field || '—'}</td>

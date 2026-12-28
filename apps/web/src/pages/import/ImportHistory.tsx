@@ -1,5 +1,6 @@
+import type { ImportBatch } from '@service-desk/shared';
 interface Props {
-  batches: any[];
+  batches: ImportBatch[];
 }
 
 export function ImportHistory({ batches }: Props) {
@@ -20,7 +21,7 @@ export function ImportHistory({ batches }: Props) {
           </tr>
         </thead>
         <tbody>
-          {batches.map((b: any) => (
+          {batches.map((b) => (
             <tr key={b.id}>
               <td>{b.id}</td>
               <td>{b.filename}</td>

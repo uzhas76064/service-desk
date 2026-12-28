@@ -1,10 +1,11 @@
+import type { PublicExecutor } from '@service-desk/shared';
 import { STATUS_LABELS } from '../../components/StatusBadge.js';
 import { ACTIVE_NARYAD_STATUSES, ARCHIVED_NARYAD_STATUSES } from '@service-desk/shared';
 import type { FilterParams } from '../../hooks.js';
 
 interface Props {
   fp: FilterParams;
-  executors: any[];
+  executors: PublicExecutor[];
   mine: boolean;
   archive?: boolean;
 }
@@ -24,7 +25,7 @@ export function NaryadFilters({ fp, executors, mine, archive = false }: Props) {
       </select>
       {!mine && <select value={fp.get('executor_id')} onChange={(e) => fp.set({ executor_id: e.target.value, page: '1' })}>
         <option value="">Все исполнители</option>
-        {executors.map((e: any) => (
+        {executors.map((e) => (
           <option key={e.id} value={e.id}>{e.full_name}</option>
         ))}
       </select>}

@@ -1,4 +1,15 @@
-import type { Organization, OrganizationAddress } from '@service-desk/shared';
+import type {
+  Organization, OrganizationAddress, SessionUser, NaryadDetail, NaryadWithItems,
+  PaginatedResult, CreateNaryad, UpdateNaryad, ChangeStatus, Executor,
+  CreateExecutor, UpdateExecutor, WorkType, CreateWorkType, UpdateWorkType,
+  ImportBatch, NaryadTemplate, CreateTemplate, UpdateTemplate, PublicExecutor,
+} from '@service-desk/shared';
+
+interface ImportPreview {
+  headers: string[];
+  preview: Record<string, string>[];
+  suggestedMapping: Record<string, string>;
+}
 
 interface OrderNotification {
   id: number;
@@ -13,7 +24,8 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(BASE + url, {
     ...init,
     credentials: 'include',
-    headers: { 'Content-Type': 'application/json', ...init?.headers },
+    headers: init?.body instanceof FormData
+      ? init.headers : { 'Content-Type': 'application/json', ...init?.headers },
   });
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
@@ -54,66 +66,64 @@ export const api = {
   },
   auth: {
     login: (data: { login: string; password: string }) =>
-      request<any>('/auth/login', { method: 'POST', body: JSON.stringify(data) }),
-    logout: () => request<any>('/auth/logout', { method: 'POST', body: '{}' }),
-    me: () => request<any>('/auth/me'),
+      request<SessionUser>('/auth/login', { method: 'POST', body: JSON.stringify(data) }),
+    logout: () => request<{ ok: boolean }>('/auth/logout', { method: 'POST', body: '{}' }),
+    me: () => request<SessionUser>('/auth/me'),
   },
   naryads: {
     list: (params: Record<string, string>) =>
-      request<any>('/naryads?' + new URLSearchParams(params)),
-    get: (id: number) => request<any>(`/naryads/${id}`),
-    create: (data: any) => request<any>('/naryads', { method: 'POST', body: JSON.stringify(data) }),
-    update: (id: number, data: any) =>
-      request<any>(`/naryads/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
-    changeStatus: (id: number, data: any) =>
-      request<any>(`/naryads/${id}/status`, { method: 'POST', body: JSON.stringify(data) }),
+      request<PaginatedResult<NaryadWithItems>>('/naryads?' + new URLSearchParams(params)),
+    get: (id: number) => request<NaryadDetail>(`/naryads/${id}`),
+    create: (data: CreateNaryad) => request<NaryadDetail>('/naryads', { method: 'POST', body: JSON.stringify(data) }),
+    update: (id: number, data: UpdateNaryad) =>
+      request<NaryadDetail>(`/naryads/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+    changeStatus: (id: number, data: ChangeStatus) =>
+      request<NaryadDetail>(`/naryads/${id}/status`, { method: 'POST', body: JSON.stringify(data) }),
     grab: (id: number, executor_id: number) =>
-      request<any>(`/naryads/${id}/grab`, { method: 'POST', body: JSON.stringify({ executor_id }) }),
+      request<NaryadDetail>(`/naryads/${id}/grab`, { method: 'POST', body: JSON.stringify({ executor_id }) }),
     grabSelf: (id: number) =>
-      request<any>(`/naryads/${id}/grab-self`, { method: 'POST', body: '{}' }),
+      request<NaryadDetail>(`/naryads/${id}/grab-self`, { method: 'POST', body: '{}' }),
   },
   executors: {
-    list: () => request<any[]>('/executors'),
-    get: (id: number) => request<any>(`/executors/${id}`),
-    create: (data: any) => request<any>('/executors', { method: 'POST', body: JSON.stringify(data) }),
-    update: (id: number, data: any) =>
-      request<any>(`/executors/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+    list: () => request<PublicExecutor[]>('/executors'),
+    get: (id: number) => request<PublicExecutor>(`/executors/${id}`),
+    create: (data: CreateExecutor) => request<Executor>('/executors', { method: 'POST', body: JSON.stringify(data) }),
+    update: (id: number, data: UpdateExecutor) =>
+      request<Executor>(`/executors/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
     invite: (id: number) =>
-      request<any>(`/executors/${id}/invite`, { method: 'POST', body: '{}' }),
+      request<{ token: string; expires: string; invite_url: string | null }>(`/executors/${id}/invite`, { method: 'POST', body: '{}' }),
     createAccount: (id: number, data: { login: string; password: string }) =>
       request<{ id: number; login: string }>(`/executors/${id}/account`, { method: 'POST', body: JSON.stringify(data) }),
     setStatus: (id: number, status: string) =>
-      request<any>(`/executors/${id}/status`, { method: 'POST', body: JSON.stringify({ status }) }),
+      request<Executor>(`/executors/${id}/status`, { method: 'POST', body: JSON.stringify({ status }) }),
   },
   workTypes: {
-    list: () => request<any[]>('/work-types'),
-    create: (data: any) => request<any>('/work-types', { method: 'POST', body: JSON.stringify(data) }),
-    update: (id: number, data: any) =>
-      request<any>(`/work-types/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+    list: () => request<WorkType[]>('/work-types'),
+    create: (data: CreateWorkType) => request<WorkType>('/work-types', { method: 'POST', body: JSON.stringify(data) }),
+    update: (id: number, data: UpdateWorkType) =>
+      request<WorkType>(`/work-types/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
   },
   import: {
     parse: (file: File) => {
       const form = new FormData();
       form.append('file', file);
-      return fetch(BASE + '/import/parse', { method: 'POST', body: form, credentials: 'include' })
-        .then((r) => { if (!r.ok) throw new ApiError(r.status, 'Ошибка разбора'); return r.json(); });
+      return request<ImportPreview>('/import/parse', { method: 'POST', body: form });
     },
     run: (file: File, mapping: Record<string, string>) => {
       const form = new FormData();
       form.append('file', file);
       form.append('mapping', JSON.stringify(mapping));
-      return fetch(BASE + '/import/run', { method: 'POST', body: form, credentials: 'include' })
-        .then((r) => { if (!r.ok) throw new ApiError(r.status, 'Ошибка импорта'); return r.json(); });
+      return request<ImportBatch>('/import/run', { method: 'POST', body: form });
     },
-    batches: () => request<any[]>('/import/batches'),
-    batch: (id: number) => request<any>(`/import/batches/${id}`),
+    batches: () => request<ImportBatch[]>('/import/batches'),
+    batch: (id: number) => request<ImportBatch>(`/import/batches/${id}`),
   },
   templates: {
-    list: () => request<any[]>('/templates'),
-    get: (id: number) => request<any>(`/templates/${id}`),
-    create: (data: any) => request<any>('/templates', { method: 'POST', body: JSON.stringify(data) }),
-    update: (id: number, data: any) =>
-      request<any>(`/templates/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
-    remove: (id: number) => request<any>(`/templates/${id}`, { method: 'DELETE' }),
+    list: () => request<NaryadTemplate[]>('/templates'),
+    get: (id: number) => request<NaryadTemplate>(`/templates/${id}`),
+    create: (data: CreateTemplate) => request<NaryadTemplate>('/templates', { method: 'POST', body: JSON.stringify(data) }),
+    update: (id: number, data: UpdateTemplate) =>
+      request<NaryadTemplate>(`/templates/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+    remove: (id: number) => request<{ ok: boolean }>(`/templates/${id}`, { method: 'DELETE' }),
   },
 };

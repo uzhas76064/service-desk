@@ -1,3 +1,4 @@
+import type { WorkType } from '@service-desk/shared';
 import type { UseFieldArrayReturn, UseFormRegister } from 'react-hook-form';
 import type { FormValues } from './NaryadForm.js';
 
@@ -6,7 +7,7 @@ interface Props {
   append: UseFieldArrayReturn<FormValues, 'work_items'>['append'];
   remove: UseFieldArrayReturn<FormValues, 'work_items'>['remove'];
   register: UseFormRegister<FormValues>;
-  workTypes: any[];
+  workTypes: WorkType[];
 }
 
 export function WorkItemsEditor({ fields, append, remove, register, workTypes }: Props) {
@@ -22,7 +23,7 @@ export function WorkItemsEditor({ fields, append, remove, register, workTypes }:
           <select className="form-input" style={{ flex: 1 }}
             {...register(`work_items.${i}.work_type_id`, { required: true })}>
             <option value="">— выберите —</option>
-            {workTypes.filter((w: any) => w.active).map((w: any) => (
+            {workTypes.filter((w) => w.active).map((w) => (
               <option key={w.id} value={w.id}>{w.name}</option>
             ))}
           </select>

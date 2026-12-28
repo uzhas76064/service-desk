@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { api } from '../../api.js';
 import { useAuth } from '../../auth.js';
 import { NaryadList } from './NaryadList.js';
+import { naryadFixture } from './test-data.js';
 
 vi.mock('../../auth.js', () => ({ useAuth: vi.fn() }));
 vi.mock('../../api.js', () => ({
@@ -24,6 +25,21 @@ beforeEach(() => {
 });
 
 afterEach(() => vi.restoreAllMocks());
+
+it('отправляет один запрос после быстрого ввода поиска и сохраняет текст в URL', async () => {
+  showNavigation();
+  await waitFor(() => expect(api.naryads.list).toHaveBeenCalledTimes(1));
+  const input = screen.getByPlaceholderText(/Поиск по названию/);
+  for (const text of ['С', 'Си', 'Син', 'Синт', 'Синте', 'Синтет', 'Синтети']) {
+    fireEvent.change(input, { target: { value: text } });
+  }
+  expect(input).toHaveValue('Синтети');
+  expect(screen.getByLabelText('Адрес').textContent).toContain('search=');
+  await waitFor(() => expect(api.naryads.list).toHaveBeenLastCalledWith(
+    expect.objectContaining({ search: 'Синтети', page: '1' }),
+  ));
+  expect(api.naryads.list).toHaveBeenCalledTimes(2);
+});
 
 function LocationDisplay() {
   const { pathname, search } = useLocation();
@@ -63,7 +79,7 @@ it.each([false, true])('сортирует по дате по убыванию �
 
 it('сохраняет фильтры, сортировку и страницу при переходах между разделами', async () => {
   vi.mocked(api.naryads.list).mockImplementation(async (params) => ({
-    data: [{ id: 99, title: 'Тестовый наряд', planned_date: '2099-12-31', status: 'new', work_items: [] }],
+    data: [naryadFixture({ title: 'Тестовый наряд', planned_date: '2099-12-31' })],
     total: 150, page: Number(params.page), per_page: Number(params.per_page),
   }));
   showNavigation('/naryads?sort_dir=desc');
@@ -204,7 +220,7 @@ it('загружает архив только после перехода и н
 
 it('заменяет раздел «Позже» на даты будущих нарядов', async () => {
   vi.mocked(api.naryads.list).mockResolvedValue({
-    data: [{ id: 99, title: 'Будущий наряд', planned_date: '2099-12-31', status: 'new', work_items: [] }],
+    data: [naryadFixture({ title: 'Будущий наряд', planned_date: '2099-12-31' })],
     total: 1, page: 1, per_page: 50,
   });
   showList(null);

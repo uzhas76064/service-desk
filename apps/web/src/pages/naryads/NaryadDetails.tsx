@@ -1,3 +1,4 @@
+import type { PublicExecutor } from '@service-desk/shared';
 export interface NaryadDetailsData {
   org_name?: string | null;
   title?: string | null;
@@ -15,7 +16,7 @@ export interface NaryadDetailsData {
 
 interface Props {
   naryad: NaryadDetailsData;
-  executor: any;
+  executor: Pick<PublicExecutor, 'full_name'> | null | undefined;
   formatDate?: (date?: string | null) => string;
 }
 

@@ -1,12 +1,13 @@
+import type { NaryadWithItems, PublicExecutor } from '@service-desk/shared';
 import { StatusBadge, PriorityBadge } from '../../components/StatusBadge.js';
 import { formatDate } from '../../utils.js';
 
 type SortBy = 'id' | 'planned_date' | 'status' | 'org_name' | 'created_at';
 
 interface TableProps {
-  groups: Map<string, any[]>;
+  groups: Map<string, NaryadWithItems[]>;
   executorMap: Map<number, string>;
-  executors: any[];
+  executors: PublicExecutor[];
   wtMap: Map<number, string>;
   sortBy: SortBy;
   sortDir: string;
@@ -77,8 +78,8 @@ export function NaryadTable({ groups, executorMap, executors, wtMap, sortBy, sor
 
 function GroupRows({ label, items, executors, executorMap, readOnly, wtMap, onRowClick, onAssign }: {
   label: string;
-  items: any[];
-  executors: any[];
+  items: NaryadWithItems[];
+  executors: PublicExecutor[];
   executorMap: Map<number, string>;
   readOnly: boolean;
   wtMap: Map<number, string>;
@@ -120,7 +121,7 @@ function GroupRows({ label, items, executors, executorMap, readOnly, wtMap, onRo
             <PriorityBadge priority={r.priority} />
           </td>
           <td data-label="Исполнитель" onClick={(e) => e.stopPropagation()}>
-            {readOnly ? (executorMap.get(r.executor_id) || '—') : <select
+            {readOnly ? (executorMap.get(r.executor_id ?? 0) || '—') : <select
               aria-label={`Исполнитель наряда №${r.id}`}
               style={{ fontSize: 12, padding: '2px 4px', border: '1px solid #dcb591', borderRadius: 3, width: '100%' }}
               value={r.executor_id || ''}
@@ -130,13 +131,13 @@ function GroupRows({ label, items, executors, executorMap, readOnly, wtMap, onRo
               }}
             >
               <option value="">— не назначен —</option>
-              {executors.map((ex: any) => (
+              {executors.map((ex) => (
                 <option key={ex.id} value={ex.id}>{ex.full_name}</option>
               ))}
             </select>}
           </td>
           <td data-label="Виды работ" style={{ fontSize: 12 }}>
-            {r.work_items?.map((wi: any) => wtMap.get(wi.work_type_id) || `#${wi.work_type_id}`).join(', ') || '—'}
+            {r.work_items?.map((wi) => wtMap.get(wi.work_type_id) || `#${wi.work_type_id}`).join(', ') || '—'}
           </td>
           <td><span className={`onsite-tag ${r.is_onsite ? 'onsite-yes' : 'onsite-no'}`}>{r.is_onsite ? 'Выезд' : 'Удал.'}</span></td>
         </tr>

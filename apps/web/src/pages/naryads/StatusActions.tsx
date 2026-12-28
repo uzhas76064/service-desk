@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Modal } from '../../components/Modal.js';
 import { Confirm } from '../../components/Confirm.js';
 import { needsExecutor, STATUS_TRANSITIONS } from '@service-desk/shared';
-import type { NaryadStatus } from '@service-desk/shared';
+import type { NaryadStatus, Naryad, ChangeStatus } from '@service-desk/shared';
 
 const STATUS_ACTION_LABELS: Record<string, string> = {
   assigned: 'Назначить',
@@ -15,8 +15,8 @@ const STATUS_ACTION_LABELS: Record<string, string> = {
 };
 
 interface Props {
-  naryad: any;
-  onStatusChange: (payload: any) => void;
+  naryad: Naryad;
+  onStatusChange: (payload: ChangeStatus) => void;
   isPending: boolean;
   executorName?: string;
 }
@@ -28,12 +28,12 @@ export function StatusActions({ naryad: n, onStatusChange, isPending, executorNa
   const [reason, setReason] = useState('');
   const [cancelConfirm, setCancelConfirm] = useState(false);
 
-  const transitions = (STATUS_TRANSITIONS[n.status as NaryadStatus] || [])
+  const transitions = (STATUS_TRANSITIONS[n.status] || [])
     .filter((status) => status !== 'assigned' && (n.executor_id != null || !needsExecutor(status)));
 
   function handleSubmit() {
     if (!statusModal) return;
-    const payload: any = { status: statusModal, version: n.version, comment: comment || null };
+    const payload: ChangeStatus = { status: statusModal, version: n.version, comment: comment || null };
     if (statusModal === 'done') payload.resolution = resolution;
     if (statusModal === 'cancelled') payload.cancel_reason = reason;
     if (statusModal === 'on_hold') payload.hold_reason = reason;

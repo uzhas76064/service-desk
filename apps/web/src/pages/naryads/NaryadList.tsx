@@ -1,7 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useLocation, useNavigate } from 'react-router';
-import { useEffect } from 'react';
-import { calendarDate } from '@service-desk/shared';
+import { useEffect, useState } from 'react';
+import { calendarDate, type NaryadWithItems } from '@service-desk/shared';
 import { api } from '../../api.js';
 import { useAuth } from '../../auth.js';
 import { useFilterParams } from '../../hooks.js';
@@ -24,10 +24,18 @@ export function NaryadList({ mine = false, archive = false }: { mine?: boolean; 
     user ? `naryad-filters:${user.id}:${pathname}` : undefined,
   );
 
-  const params = { ...fp.toRecord(), scope: archive ? 'archive' : mine ? 'mine' : 'active' };
+  const searchText = fp.get('search');
+  const [querySearch, setQuerySearch] = useState(searchText);
+  useEffect(() => {
+    const timer = setTimeout(() => setQuerySearch(searchText), 300);
+    return () => clearTimeout(timer);
+  }, [searchText]);
+
+  const params = { ...fp.toRecord(), search: querySearch, scope: archive ? 'archive' : mine ? 'mine' : 'active' };
   const { data, isLoading, error } = useQuery({
     queryKey: ['naryads', params],
     queryFn: () => api.naryads.list(params),
+    enabled: querySearch === searchText,
     refetchOnWindowFocus: !archive,
     refetchOnReconnect: !archive,
     gcTime: archive ? 0 : 5 * 60_000,
@@ -53,8 +61,8 @@ export function NaryadList({ mine = false, archive = false }: { mine?: boolean; 
     return () => window.removeEventListener('keydown', handler);
   }, [canCreate, mine, archive, nav]);
 
-  const executorMap = new Map((executors || []).map((e: any) => [e.id, e.full_name]));
-  const wtMap = new Map((workTypes || []).map((w: any) => [w.id, w.name]));
+  const executorMap = new Map((executors || []).map((e) => [e.id, e.full_name]));
+  const wtMap = new Map((workTypes || []).map((w) => [w.id, w.name]));
 
   const sortBy = fp.get('sort_by') as SortBy || 'planned_date';
   const sortDir = fp.get('sort_dir') || 'desc';
@@ -82,7 +90,7 @@ export function NaryadList({ mine = false, archive = false }: { mine?: boolean; 
 
   const rows = data?.data || [];
   const useGroups = !archive && sortBy === 'planned_date';
-  const groups = new Map<string, any[]>();
+  const groups = new Map<string, NaryadWithItems[]>();
   if (useGroups) {
     for (const r of rows) {
       const label = groupLabel(r.planned_date);

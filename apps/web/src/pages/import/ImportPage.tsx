@@ -1,3 +1,4 @@
+import type { ImportBatch } from '@service-desk/shared';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../../api.js';
@@ -13,7 +14,7 @@ export function ImportPage() {
   const [headers, setHeaders] = useState<string[]>([]);
   const [preview, setPreview] = useState<Record<string, string>[]>([]);
   const [mapping, setMapping] = useState<Record<string, string>>({});
-  const [result, setResult] = useState<any>(null);
+  const [result, setResult] = useState<ImportBatch | null>(null);
   const [error, setError] = useState('');
 
   const batchesQuery = useQuery({
@@ -30,8 +31,8 @@ export function ImportPage() {
       setPreview(res.preview);
       setMapping(res.suggestedMapping);
       setStep('mapping');
-    } catch (e: any) {
-      setError(e.message || 'Ошибка разбора файла');
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Ошибка разбора файла');
     }
   }
 
@@ -44,8 +45,8 @@ export function ImportPage() {
       setResult(res);
       setStep('result');
       batchesQuery.refetch();
-    } catch (e: any) {
-      setError(e.message || 'Ошибка импорта');
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Ошибка импорта');
       setStep('mapping');
     }
   }

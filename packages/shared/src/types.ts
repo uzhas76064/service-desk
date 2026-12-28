@@ -38,6 +38,8 @@ export interface Client {
   created_at: string;
 }
 
+export type PublicExecutor = Omit<Executor, 'invite_token'> & { has_web_account?: boolean };
+
 export interface OrganizationAddress {
   id: number;
   address: string;
