@@ -57,7 +57,6 @@ export function WorkTypeList() {
                 <th style={{ width: 50 }}>ID</th>
                 <th>Название</th>
                 <th style={{ width: 100 }}>Коэффициент</th>
-                <th style={{ width: 80 }}>Порядок</th>
                 <th style={{ width: 80 }}>Активен</th>
                 <th style={{ width: 100 }}></th>
               </tr>
@@ -68,7 +67,6 @@ export function WorkTypeList() {
                   <td>{wt.id}</td>
                   <td><strong>{wt.name}</strong></td>
                   <td>{wt.coefficient}</td>
-                  <td>{wt.sort}</td>
                   <td>{wt.active ? 'Да' : 'Нет'}</td>
                   <td>
                     {canManage && <button className="btn btn-sm" onClick={() => setEditModal({ ...wt })}>Ред.</button>}
