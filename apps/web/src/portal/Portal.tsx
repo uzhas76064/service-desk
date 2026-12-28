@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import {
   BrowserRouter,
   Link,
@@ -17,66 +17,14 @@ import {
 } from '@tanstack/react-query';
 import { Login, Account } from './Account.js';
 import { Overview, Notifications, closed } from './Overview.js';
+import { Dialog } from './Dialog.js';
 import { Editor } from './Editor.js';
 import { Detail } from './Detail.js';
 import { emptyDraft } from '@service-desk/shared';
-import { call, endpoint, loadList, loadProfile, requests, ResponseError } from './api.js';
+import { call, endpoint, loadList, loadNotifications, loadProfile, requests, ResponseError } from './api.js';
 import './portal.css';
 
 const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 0 } } });
-function Dialog({ title, children }: { title: string; children: ReactNode }) {
-  const nav = useNavigate(),
-    close = () => nav('/requests');
-  const panel = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const previous = document.activeElement as HTMLElement | null;
-    panel.current?.focus();
-    const key = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') nav('/requests');
-      if (event.key === 'Tab') {
-        const controls = panel.current?.querySelectorAll<HTMLElement>(
-          'a[href],button:not(:disabled),input:not(:disabled),select,textarea,[tabindex="0"]',
-        );
-        if (!controls?.length) return;
-        const first = controls[0],
-          last = controls[controls.length - 1];
-        if (event.shiftKey && document.activeElement === first) {
-          event.preventDefault();
-          last.focus();
-        } else if (!event.shiftKey && document.activeElement === last) {
-          event.preventDefault();
-          first.focus();
-        }
-      }
-    };
-    document.addEventListener('keydown', key);
-    return () => {
-      document.removeEventListener('keydown', key);
-      previous?.focus();
-    };
-  }, [nav]);
-  return (
-    <div className="mw on">
-      <div className="mbg" onClick={close} />
-      <div
-        className="mod"
-        role="dialog"
-        aria-modal="true"
-        aria-label={title}
-        tabIndex={-1}
-        ref={panel}
-      >
-        <div className="mh">
-          <h3>{title}</h3>
-          <button className="ib" aria-label="Закрыть" onClick={close}>
-            ✕
-          </button>
-        </div>
-        <div className="mc">{children}</div>
-      </div>
-    </div>
-  );
-}
 function Cabinet() {
   const qc = useQueryClient(),
     nav = useNavigate(),
@@ -90,7 +38,7 @@ function Cabinet() {
   });
   const notices = useQuery({
     queryKey: ['notifications'],
-    queryFn: () => call<{ id: number; requestId: string }[]>(endpoint + '/notifications'),
+    queryFn: loadNotifications,
     enabled: !!profile.data,
     refetchInterval: 10000,
   });
@@ -169,6 +117,8 @@ function Cabinet() {
   const p = profile.data,
     items = list.data ?? [],
     unread = notices.data?.length ?? 0;
+  const overview = { items, pending: list.isPending, error: list.error };
+  const notificationsState = { items: notices.data ?? [], pending: notices.isPending, error: notices.error };
   const kv = (key: string, value: string) => (
     <Fragment key={key}>
       <div className="k">{key}</div>
@@ -290,13 +240,13 @@ function Cabinet() {
           <div className="rh">Сервис-деск клиента</div>
           <div className="rb">
             <Routes>
-              <Route index element={<Overview home />} />
-              <Route path="requests" element={<Overview />} />
+              <Route index element={<Overview {...overview} home />} />
+              <Route path="requests" element={<Overview {...overview} />} />
               <Route
                 path="new"
                 element={
                   <>
-                    <Overview home />
+                    <Overview {...overview} home />
                     <Dialog title="Новая заявка">
                       <Editor profile={p} />
                     </Dialog>
@@ -307,7 +257,7 @@ function Cabinet() {
                 path="requests/:id"
                 element={
                   <>
-                    <Overview home />
+                    <Overview {...overview} home />
                     <Dialog title="Заявка">
                       <Detail />
                     </Dialog>
@@ -318,14 +268,14 @@ function Cabinet() {
                 path="requests/:id/edit"
                 element={
                   <>
-                    <Overview home />
+                    <Overview {...overview} home />
                     <Dialog title="Редактирование черновика">
                       <Detail />
                     </Dialog>
                   </>
                 }
               />
-              <Route path="notifications" element={<Notifications />} />
+              <Route path="notifications" element={<Notifications {...notificationsState} />} />
               <Route path="profile" element={<Account profile={p} />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
@@ -372,7 +322,7 @@ function Cabinet() {
               }}
             >
               {readAll.error && <p role="alert">{readAll.error.message}</p>}
-              <Notifications drawer />
+              <Notifications {...notificationsState} drawer />
             </div>
           </aside>
         </div>

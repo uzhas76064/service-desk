@@ -1,8 +1,12 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { useQuery } from '@tanstack/react-query';
 import { statusLabels, type PortalSummary, type PortalStatus } from '@service-desk/shared';
-import { date, call, endpoint, loadList } from './api.js';
+import { date, type PortalNotification } from './api.js';
+
+interface LoadState {
+  pending: boolean;
+  error: Error | null;
+}
 export const closed = (s: PortalStatus) => s === 'done' || s === 'cancelled';
 export function Badge({ status }: { status: PortalStatus }) {
   const style = {
@@ -42,16 +46,14 @@ export function RequestRows({ items }: { items: PortalSummary[] }) {
     </div>
   );
 }
-export function Overview({ home = false }: { home?: boolean }) {
-  const list = useQuery({ queryKey: ['requests'], queryFn: loadList, refetchInterval: 10000 });
+export function Overview({ items, pending, error, home = false }: LoadState & { items: PortalSummary[]; home?: boolean }) {
   const [search, setSearch] = useState(''),
     [tab, setTab] = useState('active'),
     [filter, setFilter] = useState('all'),
     [order, setOrder] = useState('new');
-  if (list.isPending) return <div className="ph">Загружаем заявки…</div>;
-  if (list.error) return <p role="alert">{list.error.message}</p>;
-  const items = list.data,
-    active = items.filter((r) => !closed(r.status) && r.status !== 'draft');
+  if (pending) return <div className="ph">Загружаем заявки…</div>;
+  if (error) return <p role="alert">{error.message}</p>;
+  const active = items.filter((r) => !closed(r.status) && r.status !== 'draft');
   const filtered = items
     .filter(
       (r) =>
@@ -151,24 +153,16 @@ export function Overview({ home = false }: { home?: boolean }) {
     </>
   );
 }
-export function Notifications({ drawer = false }: { drawer?: boolean }) {
-  const q = useQuery({
-    queryKey: ['notifications'],
-    queryFn: () =>
-      call<{ id: number; requestId: string; text: string; created: string }[]>(
-        endpoint + '/notifications',
-      ),
-    refetchInterval: 10000,
-  });
+export function Notifications({ items, pending, error, drawer = false }: LoadState & { items: PortalNotification[]; drawer?: boolean }) {
   return (
     <section>
       {!drawer && <h1>Уведомления</h1>}
-      {q.error ? (
-        <p role="alert">{q.error.message}</p>
-      ) : q.isPending ? (
+      {error ? (
+        <p role="alert">{error.message}</p>
+      ) : pending ? (
         <div className="ph">Загрузка…</div>
-      ) : q.data.length ? (
-        q.data.map((n) => (
+      ) : items.length ? (
+        items.map((n) => (
           <Link className="ni un p-notice" key={n.id} to={'/requests/' + n.requestId}>
             {n.text}
             <i>{date(n.created)}</i>

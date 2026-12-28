@@ -1,4 +1,11 @@
 import type { PortalDetail, PortalSummary, Profile } from '@service-desk/shared';
+
+export interface PortalNotification {
+  id: number;
+  requestId: string;
+  text: string;
+  created: string;
+}
 export class ResponseError extends Error {
   constructor(
     readonly status: number,
@@ -30,6 +37,7 @@ export const endpoint = '/api/portal';
 export const requests = endpoint + '/requests';
 export const loadProfile = () => call<Profile>(endpoint + '/profile');
 export const loadList = () => call<PortalSummary[]>(requests);
+export const loadNotifications = () => call<PortalNotification[]>(endpoint + '/notifications');
 export const loadDetail = (id: string) => call<PortalDetail>(requests + '/' + id);
 export function upload(path: string, file: File) {
   const form = new FormData();
