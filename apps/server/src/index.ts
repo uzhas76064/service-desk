@@ -3,6 +3,7 @@ import { createBot } from './bot/index.js';
 import { NotificationService } from './bot/notifications.js';
 import { closePool, getPool } from './db.js';
 import { requireCurrentSchema } from './schema-state.js';
+import { createShutdown } from './shutdown.js';
 
 const port = Number(process.env.PORT) || 3000;
 const mysql = !!process.env.DB_HOST && process.env.REPO !== 'memory';
@@ -16,19 +17,22 @@ if (mysql) {
   }
 }
 
-const app = await buildApp();
+const app = await buildApp().catch(async (error) => {
+  await closePool();
+  throw error;
+});
 const { executorRepo, naryadRepo, workTypeRepo } = app.appContext;
 const bot = createBot(executorRepo, naryadRepo, workTypeRepo);
 const notifications = bot ? new NotificationService(bot, naryadRepo, executorRepo, mysql ? getPool() : undefined) : null;
 app.addHook('onClose', async () => {
   await notifications?.stop();
-  await closePool();
 });
+const close = createShutdown(app, closePool, bot);
 
 try {
   await app.listen({ port, host: '0.0.0.0' });
 } catch (error) {
-  await app.close();
+  await close();
   throw error;
 }
 
@@ -42,8 +46,5 @@ if (bot && notifications) {
 }
 
 function shutdown() {
-  void (async () => {
-    if (bot?.isRunning()) await bot.stop();
-    await app.close();
-  })().catch(() => { process.exitCode = 1; });
+  void close().catch(() => { process.exitCode = 1; });
 }

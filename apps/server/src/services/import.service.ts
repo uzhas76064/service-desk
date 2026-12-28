@@ -146,8 +146,7 @@ export class ImportService {
       }
     }
 
-    await this.batchRepo.updateCounts(batch.id, ok + failed, ok, failed, errors);
-    return (await this.batchRepo.getById(batch.id))!;
+    return (await this.batchRepo.updateCounts(batch.id, ok + failed, ok, failed, errors))!;
   }
 
   private parseDate(val: string): string | null {
