@@ -1,7 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useLocation, useNavigate } from 'react-router';
 import { useEffect } from 'react';
-import { calendarDate, currentNaryadPeriod } from '@service-desk/shared';
+import { calendarDate } from '@service-desk/shared';
 import { api } from '../../api.js';
 import { useAuth } from '../../auth.js';
 import { useFilterParams } from '../../hooks.js';
@@ -12,19 +12,22 @@ import { NaryadTable } from './NaryadTable.js';
 
 type SortBy = 'id' | 'planned_date' | 'status' | 'org_name' | 'created_at';
 
-export function NaryadList({ mine = false }: { mine?: boolean }) {
+export function NaryadList({ mine = false, archive = false }: { mine?: boolean; archive?: boolean }) {
   const { user } = useAuth();
   const canCreate = user?.executor_id == null;
   const nav = useNavigate();
   const { pathname, search } = useLocation();
   const toast = useToast();
   const qc = useQueryClient();
-  const fp = useFilterParams({ per_page: '50', page: '1', sort_by: 'planned_date', sort_dir: 'asc' });
+  const fp = useFilterParams({ per_page: '50', page: '1', sort_by: archive ? 'id' : 'planned_date', sort_dir: archive ? 'desc' : 'asc' });
 
-  const params = { ...fp.toRecord(), scope: mine ? 'mine' : 'current' };
+  const params = { ...fp.toRecord(), scope: archive ? 'archive' : mine ? 'mine' : 'active' };
   const { data, isLoading, error } = useQuery({
     queryKey: ['naryads', params],
     queryFn: () => api.naryads.list(params),
+    refetchOnWindowFocus: !archive,
+    refetchOnReconnect: !archive,
+    gcTime: archive ? 0 : 5 * 60_000,
   });
 
   const { data: executors } = useQuery({ queryKey: ['executors'], queryFn: api.executors.list });
@@ -40,12 +43,12 @@ export function NaryadList({ mine = false }: { mine?: boolean }) {
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
-      if (canCreate && !mine && (e.key === 'n' || e.key === 'N')) { e.preventDefault(); nav('/naryads/new'); }
+      if (canCreate && !mine && !archive && (e.key === 'n' || e.key === 'N')) { e.preventDefault(); nav('/naryads/new'); }
       if (e.key === '/') { e.preventDefault(); document.querySelector<HTMLInputElement>('.search-input')?.focus(); }
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, [canCreate, mine, nav]);
+  }, [canCreate, mine, archive, nav]);
 
   const executorMap = new Map((executors || []).map((e: any) => [e.id, e.full_name]));
   const wtMap = new Map((workTypes || []).map((w: any) => [w.id, w.name]));
@@ -62,7 +65,6 @@ export function NaryadList({ mine = false }: { mine?: boolean }) {
   }
 
   const now = new Date();
-  const period = currentNaryadPeriod(now);
   const today = calendarDate(now);
   const tomorrow = calendarDate(now, 1);
 
@@ -72,11 +74,11 @@ export function NaryadList({ mine = false }: { mine?: boolean }) {
     if (d === today) return 'Сегодня';
     if (d === tomorrow) return 'Завтра';
     if (d < today) return 'Просрочено';
-    return 'Позже';
+    return formatDate(d);
   }
 
   const rows = data?.data || [];
-  const useGroups = sortBy === 'planned_date';
+  const useGroups = !archive && sortBy === 'planned_date';
   const groups = new Map<string, any[]>();
   if (useGroups) {
     for (const r of rows) {
@@ -90,9 +92,7 @@ export function NaryadList({ mine = false }: { mine?: boolean }) {
 
   return (
     <div>
-      {mine ? <h2>Мои наряды</h2> : (
-        <h2>Все наряды</h2>
-      )}
+      <h2>{archive ? 'Архив нарядов' : mine ? 'Мои наряды' : 'Все наряды'}</h2>
       <div className="toolbar">
         <input
           className="search-input"
@@ -100,12 +100,12 @@ export function NaryadList({ mine = false }: { mine?: boolean }) {
           value={fp.get('search')}
           onChange={(e) => fp.set({ search: e.target.value, page: '1' })}
         />
-        {canCreate && !mine && (
+        {canCreate && !mine && !archive && (
           <button className="btn btn-primary" onClick={() => nav('/naryads/new')}>+ Новый наряд</button>
         )}
       </div>
 
-      <NaryadFilters fp={fp} executors={executors || []} mine={mine} />
+      <NaryadFilters fp={fp} executors={executors || []} mine={mine} archive={archive} />
 
       {isLoading && <div className="loading">Загрузка...</div>}
       {error && <div className="error-msg">{(error as Error).message}</div>}
@@ -124,6 +124,7 @@ export function NaryadList({ mine = false }: { mine?: boolean }) {
           onToggleSort={toggleSort}
           onRowClick={(id) => nav(`/naryads/${id}`, { state: { list: pathname + search } })}
           onAssign={(id, eid, ver) => assignMut.mutate({ id, executor_id: eid, version: ver })}
+          readOnly={archive}
         />
       )}
 

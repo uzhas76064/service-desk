@@ -37,7 +37,7 @@ it('показывает в «Моих нарядах» только свои п
   const change = async (order: { id: number; version: number }, status: string) => {
     const response = await app.inject({
       method: 'POST', url: `/api/naryads/${order.id}/status`, headers: headers(2),
-      payload: { version: order.version, status },
+      payload: { version: order.version, status, resolution: 'Работа выполнена' },
     });
     expect(response.statusCode).toBe(200);
     return response.json();
@@ -46,6 +46,7 @@ it('показывает в «Моих нарядах» только свои п
   const working = await change(await change(await create(executor.id), 'accepted'), 'in_progress');
   await create(executor.id);
   await change(await create(1), 'accepted');
+  await change(await change(await change(await create(executor.id), 'accepted'), 'in_progress'), 'done');
   const mine = await app.inject({
     url: '/api/naryads?scope=mine&executor_id=1', headers: executor.headers,
   });

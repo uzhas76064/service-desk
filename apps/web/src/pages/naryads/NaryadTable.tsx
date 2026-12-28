@@ -13,6 +13,7 @@ interface TableProps {
   onToggleSort: (col: SortBy) => void;
   onRowClick: (id: number) => void;
   onAssign: (id: number, eid: number | null, ver: number) => void;
+  readOnly?: boolean;
 }
 
 function SortIcon({ col, sortBy, sortDir }: { col: SortBy; sortBy: SortBy; sortDir: string }) {
@@ -25,7 +26,7 @@ function SortIcon({ col, sortBy, sortDir }: { col: SortBy; sortBy: SortBy; sortD
   );
 }
 
-export function NaryadTable({ groups, executorMap, executors, wtMap, sortBy, sortDir, onToggleSort, onRowClick, onAssign }: TableProps) {
+export function NaryadTable({ groups, executorMap, executors, wtMap, sortBy, sortDir, onToggleSort, onRowClick, onAssign, readOnly = false }: TableProps) {
   return (
     <div className="table-wrap naryad-table">
       <div className="naryad-mobile-sort">
@@ -61,6 +62,8 @@ export function NaryadTable({ groups, executorMap, executors, wtMap, sortBy, sor
               label={label}
               items={items}
               executors={executors}
+              executorMap={executorMap}
+              readOnly={readOnly}
               wtMap={wtMap}
               onRowClick={onRowClick}
               onAssign={onAssign}
@@ -72,10 +75,12 @@ export function NaryadTable({ groups, executorMap, executors, wtMap, sortBy, sor
   );
 }
 
-function GroupRows({ label, items, executors, wtMap, onRowClick, onAssign }: {
+function GroupRows({ label, items, executors, executorMap, readOnly, wtMap, onRowClick, onAssign }: {
   label: string;
   items: any[];
   executors: any[];
+  executorMap: Map<number, string>;
+  readOnly: boolean;
   wtMap: Map<number, string>;
   onRowClick: (id: number) => void;
   onAssign: (id: number, eid: number | null, ver: number) => void;
@@ -115,7 +120,7 @@ function GroupRows({ label, items, executors, wtMap, onRowClick, onAssign }: {
             <PriorityBadge priority={r.priority} />
           </td>
           <td data-label="Исполнитель" onClick={(e) => e.stopPropagation()}>
-            <select
+            {readOnly ? (executorMap.get(r.executor_id) || '—') : <select
               aria-label={`Исполнитель наряда №${r.id}`}
               style={{ fontSize: 12, padding: '2px 4px', border: '1px solid #dcb591', borderRadius: 3, width: '100%' }}
               value={r.executor_id || ''}
@@ -128,7 +133,7 @@ function GroupRows({ label, items, executors, wtMap, onRowClick, onAssign }: {
               {executors.map((ex: any) => (
                 <option key={ex.id} value={ex.id}>{ex.full_name}</option>
               ))}
-            </select>
+            </select>}
           </td>
           <td data-label="Виды работ" style={{ fontSize: 12 }}>
             {r.work_items?.map((wi: any) => wtMap.get(wi.work_type_id) || `#${wi.work_type_id}`).join(', ') || '—'}

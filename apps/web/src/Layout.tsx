@@ -21,6 +21,7 @@ export function Layout() {
       <nav className="nav">
         <NavLink to="/naryads" className={({ isActive }) => isActive ? 'active' : ''}>Наряды</NavLink>
         {user?.executor_id != null && <NavLink to="/my-naryads">Мои наряды</NavLink>}
+        <NavLink to="/archive">Архив</NavLink>
         <NavLink to="/executors" className={({ isActive }) => isActive ? 'active' : ''}>Исполнители</NavLink>
         <NavLink to="/organizations" className={({ isActive }) => isActive ? 'active' : ''}>Организации</NavLink>
         <NavLink to="/work-types" className={({ isActive }) => isActive ? 'active' : ''}>Виды работ</NavLink>

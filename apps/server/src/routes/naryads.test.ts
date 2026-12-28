@@ -112,10 +112,19 @@ describe('POST /api/naryads', () => {
     expect(body.version).toBe(1);
   });
 
-  it('validates required title', async () => {
+  it('accepts an omitted title and stores an empty string', async () => {
     const res = await app.inject({
       method: 'POST', url: '/api/naryads', ...auth(),
       payload: { org_name: 'ООО Тест' },
+    });
+    expect(res.statusCode).toBe(201);
+    expect(res.json().title).toBe('');
+  });
+
+  it('validates title length', async () => {
+    const res = await app.inject({
+      method: 'POST', url: '/api/naryads', ...auth(),
+      payload: { title: 'А'.repeat(501) },
     });
     expect(res.statusCode).toBe(400);
   });

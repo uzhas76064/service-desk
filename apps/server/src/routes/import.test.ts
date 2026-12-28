@@ -78,8 +78,8 @@ describe('POST /api/import/run', () => {
     expect(batch.filename).toBe('test.csv');
   });
 
-  it('reports errors for rows without title', async () => {
-    const csv = 'Место,Адрес\n,Москва\nНаряд OK,СПб';
+  it('reports errors for rows exceeding the title length limit', async () => {
+    const csv = `Место,Адрес\n${'А'.repeat(501)},Москва\nНаряд OK,СПб`;
     const mapping = { 'Место': 'title', 'Адрес': 'address' };
     const { body, contentType } = buildCsvPayload(csv, 'errors.csv', mapping);
 

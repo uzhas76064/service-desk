@@ -21,7 +21,7 @@ it('сохраняет ручной адрес и меняет набор адр
   render(<Form />);
   expect(screen.getByRole('textbox', { name: 'Название организации' })).toHaveValue('Архивная');
   expect(screen.getByRole('textbox', { name: 'Адрес' })).toHaveValue('Старая, 1');
-  const organization = screen.getByRole('combobox', { name: 'Организация' });
+  const organization = screen.getByRole('combobox', { name: /^Организация/ });
   fireEvent.change(organization, { target: { value: '1' } });
   expect(screen.getByRole('option', { name: 'Лесная, 1' })).toBeInTheDocument();
   expect(screen.queryByRole('option', { name: 'Садовая, 3' })).not.toBeInTheDocument();

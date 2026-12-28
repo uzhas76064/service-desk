@@ -24,7 +24,8 @@ function AuthGate() {
     <Routes>
       <Route element={<Layout />}>
         <Route index element={<Navigate to="/naryads" replace />} />
-        <Route path="naryads" element={<NaryadList />} />
+        <Route path="naryads" element={<NaryadList key="active" />} />
+        <Route path="archive" element={<NaryadList key="archive" archive />} />
         <Route path="naryads/new" element={user.executor_id == null ? <NaryadForm /> : <Navigate to="/naryads" replace />} />
         <Route path="my-naryads" element={user.executor_id != null
           ? <NaryadList key="mine" mine /> : <Navigate to="/naryads" replace />} />

@@ -1,15 +1,19 @@
 import { STATUS_LABELS } from '../../components/StatusBadge.js';
+import { ACTIVE_NARYAD_STATUSES, ARCHIVED_NARYAD_STATUSES } from '@service-desk/shared';
 import type { FilterParams } from '../../hooks.js';
 
 interface Props {
   fp: FilterParams;
   executors: any[];
   mine: boolean;
+  archive?: boolean;
 }
 
-export function NaryadFilters({ fp, executors, mine }: Props) {
+export function NaryadFilters({ fp, executors, mine, archive = false }: Props) {
+  const allowedStatuses: readonly string[] = archive ? ARCHIVED_NARYAD_STATUSES
+    : mine ? ['accepted', 'in_progress'] : ACTIVE_NARYAD_STATUSES;
   const statuses = Object.entries(STATUS_LABELS)
-    .filter(([status]) => !mine || status === 'accepted' || status === 'in_progress');
+    .filter(([status]) => allowedStatuses.includes(status));
   return (
     <div className="filters">
       <select value={fp.get('status')} onChange={(e) => fp.set({ status: e.target.value, page: '1' })}>
@@ -31,11 +35,11 @@ export function NaryadFilters({ fp, executors, mine }: Props) {
       </select>
       <input type="date" value={fp.get('date_from')} onChange={(e) => fp.set({ date_from: e.target.value, page: '1' })} title="С даты" />
       <input type="date" value={fp.get('date_to')} onChange={(e) => fp.set({ date_to: e.target.value, page: '1' })} title="По дату" />
-      <label style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 12 }}>
+      {!archive && <label style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 12 }}>
         <input type="checkbox" checked={fp.get('overdue') === 'true'}
           onChange={(e) => fp.set({ overdue: e.target.checked ? 'true' : '', page: '1' })} />
         Просроченные
-      </label>
+      </label>}
     </div>
   );
 }

@@ -61,7 +61,7 @@ export function NaryadDetail() {
   return (
     <div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
-        <button className="btn btn-sm" onClick={() => nav(state?.list ?? '/naryads')}>← Назад</button>
+        <button className="btn btn-sm" onClick={() => nav(state?.list ?? (['done', 'cancelled'].includes(n.status) ? '/archive' : '/naryads'))}>← Назад</button>
         <h2 style={{ margin: 0, color: 'var(--st)' }}>Наряд №{n.id}</h2>
         <StatusBadge status={n.status} />
         <PriorityBadge priority={n.priority} />

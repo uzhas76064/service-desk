@@ -26,7 +26,7 @@ const calendarDateSchema = z.string().refine(isCalendarDate, 'Укажите к�
 const queryBoolean = z.union([z.boolean(), z.enum(['true', 'false']).transform((value) => value === 'true')]);
 
 export const createNaryadSchema = z.object({
-  title: z.string().trim().max(500).nullish(),
+  title: z.string().trim().max(500).nullish().transform((value) => value ?? ''),
   org_name: z.string().max(255).nullish(),
   address: z.string().max(500).nullish(),
   contacts_raw: z.string().nullish(),
@@ -65,7 +65,7 @@ const sortBySchema = z.enum(['id', 'planned_date', 'status', 'org_name', 'create
 const sortDirSchema = z.enum(['asc', 'desc']).default('asc');
 
 export const listNaryadsSchema = z.object({
-  scope: z.enum(['current', 'mine']).optional(),
+  scope: z.enum(['active', 'archive', 'current', 'mine']).default('active'),
   status: naryadStatusSchema.optional(),
   executor_id: z.coerce.number().int().positive().optional(),
   is_onsite: queryBoolean.optional(),

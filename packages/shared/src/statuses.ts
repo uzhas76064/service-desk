@@ -10,6 +10,9 @@ export const NARYAD_STATUSES = [
 
 export type NaryadStatus = (typeof NARYAD_STATUSES)[number];
 
+export const ACTIVE_NARYAD_STATUSES = ['new', 'assigned', 'accepted', 'in_progress', 'on_hold'] as const;
+export const ARCHIVED_NARYAD_STATUSES = ['done', 'cancelled'] as const;
+
 export const STATUS_TRANSITIONS: Record<NaryadStatus, NaryadStatus[]> = {
   new: ['assigned', 'accepted', 'cancelled'],
   assigned: ['accepted', 'new', 'cancelled'],
