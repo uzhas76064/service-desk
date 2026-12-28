@@ -53,4 +53,4 @@
 
 В production сервер отклоняет вход со стартовым паролем из миграции. Для назначения нового пароля передайте его через переменную `STAFF_ACCOUNT_PASSWORD` и запустите `node --env-file=.env apps/server/dist/set-staff-password.js admin`. Очистите переменную из сессии терминала после обновления. Для Telegram укажите `BOT_USERNAME`, чтобы панель генерировала ссылку-приглашение.
 
-[Анализ макета](docs/source-analysis.md) · [Архитектура](docs/architecture.md) · [Интеграция и деморежим](docs/servicedesk-integration.md) · [Контракт API](docs/api.md) · [Проверки](docs/testing.md)
+[Анализ макета](docs/source-analysis.md) · [Архитектура](docs/architecture.md) · [Интеграция и деморежим](docs/servicedesk-integration.md) · [Контракт API](docs/api.md) · [Проверки](docs/testing.md) · [Рефакторинг и измерения](docs/refactor-performance.md)
