@@ -19,7 +19,10 @@ export function NaryadList({ mine = false, archive = false }: { mine?: boolean; 
   const { pathname, search } = useLocation();
   const toast = useToast();
   const qc = useQueryClient();
-  const fp = useFilterParams({ per_page: '50', page: '1', sort_by: archive ? 'id' : 'planned_date', sort_dir: archive ? 'desc' : 'asc' });
+  const fp = useFilterParams(
+    { per_page: '50', page: '1', sort_by: archive ? 'id' : 'planned_date', sort_dir: 'desc' },
+    user ? `naryad-filters:${user.id}:${pathname}` : undefined,
+  );
 
   const params = { ...fp.toRecord(), scope: archive ? 'archive' : mine ? 'mine' : 'active' };
   const { data, isLoading, error } = useQuery({
@@ -54,13 +57,13 @@ export function NaryadList({ mine = false, archive = false }: { mine?: boolean; 
   const wtMap = new Map((workTypes || []).map((w: any) => [w.id, w.name]));
 
   const sortBy = fp.get('sort_by') as SortBy || 'planned_date';
-  const sortDir = fp.get('sort_dir') || 'asc';
+  const sortDir = fp.get('sort_dir') || 'desc';
 
   function toggleSort(col: SortBy) {
     if (sortBy === col) {
       fp.set({ sort_dir: sortDir === 'asc' ? 'desc' : 'asc', page: '1' });
     } else {
-      fp.set({ sort_by: col, sort_dir: 'asc', page: '1' });
+      fp.set({ sort_by: col, sort_dir: col === 'planned_date' || col === 'created_at' ? 'desc' : 'asc', page: '1' });
     }
   }
 

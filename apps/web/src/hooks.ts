@@ -1,9 +1,35 @@
+import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router';
 
 export type FilterParams = ReturnType<typeof useFilterParams>;
 
-export function useFilterParams(defaults: Record<string, string> = {}) {
-  const [searchParams, setSearchParams] = useSearchParams();
+export function useFilterParams(defaults: Record<string, string> = {}, storageKey?: string) {
+  const [urlParams, setSearchParams] = useSearchParams();
+  const [pendingSearch, setPendingSearch] = useState(() => {
+    if (!storageKey || urlParams.size) return null;
+    try {
+      return sessionStorage.getItem(storageKey) || null;
+    } catch {
+      return null;
+    }
+  });
+  const searchParams = pendingSearch === null ? urlParams : new URLSearchParams(pendingSearch);
+  const search = searchParams.toString();
+
+  useEffect(() => {
+    if (pendingSearch === null) return;
+    setSearchParams(pendingSearch, { replace: true });
+    setPendingSearch(null);
+  }, [pendingSearch, setSearchParams]);
+
+  useEffect(() => {
+    if (!storageKey) return;
+    try {
+      sessionStorage.setItem(storageKey, search);
+    } catch {
+      // Фильтры продолжают работать через URL, если хранилище недоступно.
+    }
+  }, [storageKey, search]);
 
   const get = (key: string) => searchParams.get(key) || defaults[key] || '';
 
