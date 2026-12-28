@@ -1,5 +1,4 @@
-import type { CreateNaryad, UpdateNaryad, ChangeStatus, NaryadStatus } from '@service-desk/shared';
-import { canTransition } from '@service-desk/shared';
+import type { CreateNaryad, UpdateNaryad, ChangeStatus } from '@service-desk/shared';
 import type { INaryadRepo } from '../repos/interfaces.js';
 import type { Actor, NaryadListFilter } from '../repos/interfaces.js';
 

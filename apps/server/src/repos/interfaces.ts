@@ -1,5 +1,5 @@
 import type {
-  Naryad, NaryadWithItems, NaryadDetail, NaryadEvent, NaryadWorkItem, NaryadPhoto,
+  NaryadWithItems, NaryadDetail, NaryadEvent, NaryadWorkItem, NaryadPhoto,
   Executor, WorkType, NaryadTemplate, User, PaginatedResult, ImportBatch, ImportRowError,
   CreateNaryad, UpdateNaryad, ListNaryadsFilter,
   CreateExecutor, UpdateExecutor,

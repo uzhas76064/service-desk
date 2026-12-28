@@ -103,7 +103,7 @@ export interface NaryadWorkItem {
   naryad_id: number;
   work_type_id: number;
   qty: number;
-  coefficient: number;
+  coefficient: number | string;
 }
 
 export interface NaryadEvent {

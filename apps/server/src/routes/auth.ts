@@ -2,17 +2,11 @@ import type { FastifyInstance } from 'fastify';
 import bcrypt from 'bcrypt';
 import { loginSchema } from '@service-desk/shared';
 import type { IUserRepo } from '../repos/interfaces.js';
-import { getSession, signToken, setAuthCookie, clearAuthCookie } from '../auth.js';
-import type { SessionUser, User } from '@service-desk/shared';
+import { sessionUser, signToken, setAuthCookie, clearAuthCookie } from '../auth.js';
 import { randomBytes } from 'node:crypto';
 
 const seedAdminHash = '$2b$10$dgl4k6cittCgr0OYBpb5guc4xLFhTLjBP5GCOSF9qxR2YuFx1FJEW';
 const dummyHash = bcrypt.hashSync(randomBytes(32).toString('hex'), 10);
-
-function sessionUser(user: User): SessionUser {
-  const { id, login, full_name, role, executor_id } = user;
-  return { id, login, full_name, role, executor_id: executor_id ?? null };
-}
 
 const LOGIN_ATTEMPTS = new Map<string, { count: number; resetAt: number }>();
 const MAX_ATTEMPTS = 5;
@@ -64,10 +58,5 @@ export function authRoutes(app: FastifyInstance, userRepo: IUserRepo) {
     return { ok: true };
   });
 
-  app.get('/api/auth/me', async (req) => {
-    const { userId } = getSession(req);
-    const user = await userRepo.getById(userId);
-    if (!user?.active) throw { statusCode: 401, message: 'Пользователь не найден' };
-    return sessionUser(user);
-  });
+  app.get('/api/auth/me', async (req) => req.sessionUser);
 }

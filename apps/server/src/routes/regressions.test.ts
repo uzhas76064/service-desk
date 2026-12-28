@@ -9,6 +9,27 @@ import { ImportService } from '../services/import.service.js';
 
 const staff = { cookie: 'sd_token=' + signToken({ userId: 2, role: 'admin' }) };
 
+it('проверяет пользователя заново на каждом /me и возвращает только публичные поля', async () => {
+  const app = await buildApp({ repo: 'memory' });
+  try {
+    const user = (await app.appContext.userRepo.getById(2))!;
+    const read = vi.spyOn(app.appContext.userRepo, 'getById');
+    const response = await app.inject({ url: '/api/auth/me', headers: staff });
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual({ id: user.id, login: user.login, full_name: user.full_name,
+      role: user.role, executor_id: user.executor_id ?? null });
+    expect(read).toHaveBeenCalledTimes(1);
+    read.mockResolvedValue({ ...user, full_name: 'Новое имя', role: 'admin', executor_id: 4 });
+    expect((await app.inject({ url: '/api/auth/me', headers: staff })).json()).toMatchObject({
+      full_name: 'Новое имя', role: 'admin', executor_id: 4,
+    });
+    read.mockResolvedValue({ ...user, active: false });
+    expect((await app.inject({ url: '/api/auth/me', headers: staff })).statusCode).toBe(401);
+  } finally {
+    await app.close();
+  }
+});
+
 it('использует текущую роль и блокирует отключённую учётную запись', async () => {
   const app = await buildApp({ repo: 'memory' });
   try {

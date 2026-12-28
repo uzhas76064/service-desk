@@ -397,16 +397,16 @@ export class MysqlNaryadRepo implements INaryadRepo {
   }
 
   private async insertWorkItems(conn: PoolConnection, naryadId: number, items: WorkItemInput[]): Promise<void> {
-    for (const item of items) {
-      const [wtRows] = await conn.query<RowDataPacket[]>(
-        'SELECT coefficient FROM work_types WHERE id = ?', [item.work_type_id],
-      );
-      const coeff = wtRows.length ? Number(wtRows[0].coefficient) : 1;
-      await conn.query(
-        'INSERT INTO naryad_work_items (naryad_id, work_type_id, qty, coefficient) VALUES (?, ?, ?, ?)',
-        [naryadId, item.work_type_id, item.qty, coeff],
-      );
-    }
+    if (!items.length) return;
+    const ids = [...new Set(items.map((item) => item.work_type_id))];
+    const [rows] = await conn.query<RowDataPacket[]>(
+      'SELECT id, coefficient FROM work_types WHERE id IN (?)', [ids],
+    );
+    const coefficients = new Map(rows.map((row) => [row.id, Number(row.coefficient)]));
+    await conn.query(
+      'INSERT INTO naryad_work_items (naryad_id, work_type_id, qty, coefficient) VALUES ?',
+      [items.map((item) => [naryadId, item.work_type_id, item.qty, coefficients.get(item.work_type_id) ?? 1])],
+    );
   }
 
   private async insertEvent(conn: PoolConnection, event: Omit<NaryadEvent, 'id' | 'created_at'>): Promise<void> {

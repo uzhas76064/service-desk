@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { buildApp } from '../app.js';
 import type { FastifyInstance } from 'fastify';
-import { extractCookie, loginAsAdmin } from '../test-utils.js';
+import { loginAsAdmin } from '../test-utils.js';
 
 let app: FastifyInstance;
 let adminCookie: string;

@@ -1,6 +1,7 @@
 import jwt from 'jsonwebtoken';
 import type { FastifyRequest, FastifyReply } from 'fastify';
 import type { IUserRepo } from './repos/interfaces.js';
+import type { SessionUser, User } from '@service-desk/shared';
 
 const JWT_SECRET = process.env.JWT_SECRET || 'dev-secret-change-me';
 const COOKIE_NAME = 'sd_token';
@@ -22,11 +23,17 @@ export interface JwtPayload {
 declare module 'fastify' {
   interface FastifyRequest {
     user: JwtPayload;
+    sessionUser: SessionUser;
   }
 }
 
 export function getSession(req: FastifyRequest): JwtPayload {
   return req.user;
+}
+
+export function sessionUser(user: User): SessionUser {
+  const { id, login, full_name, role, executor_id } = user;
+  return { id, login, full_name, role, executor_id: executor_id ?? null };
 }
 
 export function signToken(payload: JwtPayload): string {
@@ -68,6 +75,7 @@ export async function requireAuth(req: FastifyRequest, reply: FastifyReply, user
   const user = await users.getById(payload.userId);
   if (!user?.active) return reply.status(401).send({ error: 'Пользователь недоступен' });
   req.user = { userId: user.id, role: user.role, executorId: user.executor_id };
+  req.sessionUser = sessionUser(user);
 }
 
 export async function requireAdmin(req: FastifyRequest, reply: FastifyReply) {
