@@ -1,10 +1,13 @@
-import { NavLink, Outlet } from 'react-router';
+import { NavLink, Outlet, useLocation } from 'react-router';
+import { Suspense } from 'react';
 import { useAuth } from './auth.js';
 import { PwaControls } from './components/PwaControls.js';
 import { OrderNotifications } from './components/OrderNotifications.js';
+import { RouteErrorBoundary } from './components/RouteErrorBoundary.js';
 
 export function Layout() {
   const { user, logout } = useAuth();
+  const { pathname } = useLocation();
 
   return (
     <div className="app-layout">
@@ -30,7 +33,11 @@ export function Layout() {
         {user?.executor_id == null && <NavLink to="/import" className={({ isActive }) => isActive ? 'active' : ''}>Импорт</NavLink>}
       </nav>
       <div className="page">
-        <Outlet />
+        <RouteErrorBoundary key={pathname}>
+          <Suspense fallback={<div className="loading">Загрузка...</div>}>
+            <Outlet />
+          </Suspense>
+        </RouteErrorBoundary>
       </div>
     </div>
   );

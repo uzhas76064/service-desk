@@ -54,11 +54,12 @@ export function Overview({ items, pending, error, home = false }: LoadState & { 
   if (pending) return <div className="ph">Загружаем заявки…</div>;
   if (error) return <p role="alert">{error.message}</p>;
   const active = items.filter((r) => !closed(r.status) && r.status !== 'draft');
+  const query = search.trim().toLocaleLowerCase();
   const filtered = items
     .filter(
       (r) =>
         (tab === 'all' ||
-          (tab === 'active' && active.includes(r)) ||
+          (tab === 'active' && !closed(r.status) && r.status !== 'draft') ||
           (tab === 'done' && closed(r.status)) ||
           (tab === 'draft' && r.status === 'draft') ||
           (tab === 'question' && r.status === 'question')) &&
@@ -66,7 +67,7 @@ export function Overview({ items, pending, error, home = false }: LoadState & { 
         [r.number, r.type, r.problem]
           .join(' ')
           .toLocaleLowerCase()
-          .includes(search.trim().toLocaleLowerCase()),
+          .includes(query),
     )
     .sort((a, b) =>
       order === 'old'

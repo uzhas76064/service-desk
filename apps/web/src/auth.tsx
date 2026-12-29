@@ -21,11 +21,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    let active = true;
+    let ended = false;
+    const expire = () => {
+      ended = true;
+      queryClient.clear();
+      setUser(null);
+    };
+    window.addEventListener('staff-session-ended', expire);
     api.auth.me()
-      .then(setUser)
-      .catch(() => setUser(null))
-      .finally(() => setLoading(false));
-  }, []);
+      .then((user) => { if (active && !ended) setUser(user); })
+      .catch(() => { if (active) setUser(null); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => {
+      active = false;
+      window.removeEventListener('staff-session-ended', expire);
+    };
+  }, [queryClient]);
 
   async function login(login: string, password: string) {
     const u = await api.auth.login({ login, password });

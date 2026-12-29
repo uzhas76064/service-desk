@@ -65,8 +65,10 @@ export function Editor({ profile, existing }: { profile: Profile; existing?: Por
       if (submit) await call(path + '/submit', 'POST', { version: version.current });
     },
     onSuccess: async (_, submit) => {
-      await qc.invalidateQueries({ queryKey: ['requests'] });
-      await qc.invalidateQueries({ queryKey: ['request', id.current] });
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ['requests'] }),
+        qc.invalidateQueries({ queryKey: ['request', id.current] }),
+      ]);
       nav('/requests/' + id.current, {
         replace: true,
         state: { notice: submit ? 'Заявка отправлена' : 'Черновик сохранён', view: true },

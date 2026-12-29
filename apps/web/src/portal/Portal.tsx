@@ -54,8 +54,10 @@ function Cabinet() {
       );
     },
     onSuccess: async () => {
-      await qc.invalidateQueries({ queryKey: ['notifications'] });
-      await qc.invalidateQueries({ queryKey: ['requests'] });
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ['notifications'] }),
+        qc.invalidateQueries({ queryKey: ['requests'] }),
+      ]);
     },
   });
   const [notifications, showNotifications] = useState(false),

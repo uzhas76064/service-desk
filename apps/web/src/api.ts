@@ -28,6 +28,9 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
     headers: init?.body instanceof FormData
       ? init.headers : { 'Content-Type': 'application/json', ...init?.headers },
   });
+  if (res.status === 401 && url !== '/auth/login' && url !== '/auth/logout') {
+    window.dispatchEvent(new Event('staff-session-ended'));
+  }
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
     throw new ApiError(res.status, body.error || `Ошибка ${res.status}`);
