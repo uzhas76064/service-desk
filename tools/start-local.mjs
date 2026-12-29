@@ -72,15 +72,18 @@ async function main() {
     const { requireCurrentSchema } = await import('../apps/server/dist/schema-state.js');
     await requireCurrentSchema(getPool());
     const { buildApp } = await import('../apps/server/dist/app.js');
+    const { createShutdown } = await import('../apps/server/dist/shutdown.js');
     const app = await buildApp({ serveWeb: true });
-    app.addHook('onClose', closePool);
+    const close = createShutdown(app, closePool, null);
     try {
       await app.listen({ host: '127.0.0.1', port });
     } catch (error) {
-      await app.close();
+      await close();
       throw error;
     }
-    process.once('SIGINT', () => { void app.close(); });
+    const shutdown = () => { void close().catch(() => { process.exitCode = 1; }); };
+    process.once('SIGINT', shutdown);
+    process.once('SIGTERM', shutdown);
     console.log(`\n${test ? 'ТЕСТОВАЯ' : 'РАБОЧАЯ'} БАЗА: ${settings.DB_NAME} (${settings.DB_HOST}:${settings.DB_PORT})`);
     console.log(`Панель: ${origin}/\nЧтобы сменить базу, нажмите Ctrl+C и запустите меню снова.`);
   } catch (error) {
