@@ -2,11 +2,20 @@ import { useQuery } from '@tanstack/react-query';
 import type { PortalDetail } from '@service-desk/shared';
 import { call, ResponseError } from './api.js';
 import { Thread } from './Thread.js';
+import { endStaffSession, getStaffSessionVersion } from '../api.js';
 export function StaffThread({ ticket }: { ticket: number }) {
   const path = '/api/portal-correspondence/' + ticket;
   const q = useQuery({
     queryKey: ['portal-conversation', ticket],
-    queryFn: () => call<PortalDetail>(path),
+    queryFn: async () => {
+      const version = getStaffSessionVersion();
+      try {
+        return await call<PortalDetail>(path);
+      } catch (error) {
+        if (error instanceof ResponseError && error.status === 401) endStaffSession(version);
+        throw error;
+      }
+    },
     retry: false,
     refetchInterval: (q) => (q.state.data ? 10000 : false),
   });
