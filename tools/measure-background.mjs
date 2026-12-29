@@ -23,7 +23,7 @@ const tick = async () => {
   for (let i = 0; i < 20 && await worker.step(); i++) { /* previous runner */ }
 };
 async function counters() {
-  const [rows] = await pool.query("SHOW SESSION STATUS WHERE Variable_name IN ('Questions','Com_begin','Com_commit','Com_delete','Handler_read_next')");
+  const [rows] = await pool.query("SHOW SESSION STATUS WHERE Variable_name IN ('Questions','Com_begin','Com_commit','Com_delete','Handler_read_next','Handler_read_rnd_next')");
   return Object.fromEntries(rows.map((r) => [r.Variable_name, Number(r.Value)]));
 }
 async function measure(name, action) {
@@ -39,16 +39,28 @@ async function measure(name, action) {
   console.log(JSON.stringify({ name, iterations: 12, sql_commands_per_iteration: (after.Questions - before.Questions - 1) / 12,
     transactions: after.Com_begin - before.Com_begin, deletes: after.Com_delete - before.Com_delete,
     index_next_reads_per_iteration: (after.Handler_read_next - before.Handler_read_next) / 12,
+    scan_reads_per_iteration: (after.Handler_read_rnd_next - before.Handler_read_rnd_next) / 12,
     median_ms: Number(((times[5] + times[6]) / 2).toFixed(3)) }));
 }
 const requestId = randomUUID();
 let owner;
 let orderId;
+let subscriptionId;
 try {
   const [[{ jobs }]] = await pool.query(`SELECT (SELECT COUNT(*) FROM portal_jobs) + (SELECT COUNT(*) FROM web_push_jobs) AS jobs`);
   if (jobs) throw new Error('Для замера пустых очередей используйте свежую одноразовую базу');
   await measure('idle_portal_tick', tick);
   await measure('idle_web_push_tick', () => deliverWebPush(pool, undefined, unexpected));
+  const endpoint = `https://example.invalid/synthetic-${requestId}`;
+  const [subscription] = await pool.query(
+    'INSERT INTO web_push_subscriptions(user_id,endpoint_hash,endpoint,p256dh,auth_secret) VALUES(1,UNHEX(SHA2(?,256)),?,?,?)',
+    [endpoint, endpoint, 'unused-synthetic-public-value', 'unused-synthetic-value']);
+  subscriptionId = subscription.insertId;
+  await pool.query('INSERT INTO web_push_jobs(subscription_id,recipient_id,naryad_id,kind,due_at,expires_at) VALUES ?',
+    [Array.from({ length: 2000 }, () => [subscriptionId, 1, 1, 'new', '2099-01-01', '2099-02-01'])]);
+  await measure('future_2000_web_push_jobs', () => deliverWebPush(pool, undefined, unexpected));
+  await pool.query('DELETE FROM web_push_subscriptions WHERE id=?', [subscriptionId]);
+  subscriptionId = undefined;
   const [created] = await pool.query('INSERT INTO portal_accounts(login,password_hash,profile) VALUES(?,?,?)',
     ['benchmark-' + requestId, 'unused-synthetic-hash', JSON.stringify({ equipment: [] })]);
   owner = created.insertId;
@@ -76,6 +88,7 @@ try {
   console.error('Не удалось выполнить синтетический замер', error.code ?? 'BENCHMARK_ERROR');
   process.exitCode = 1;
 } finally {
+  if (subscriptionId) await pool.query('DELETE FROM web_push_subscriptions WHERE id=?', [subscriptionId]);
   if (orderId) await pool.query('DELETE FROM naryads WHERE id=?', [orderId]);
   await pool.query('DELETE FROM portal_files WHERE request_id=?', [requestId]);
   await pool.query('DELETE FROM portal_requests WHERE id=?', [requestId]);

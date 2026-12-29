@@ -20,15 +20,18 @@ interface OrderNotification {
 }
 
 const BASE = '/api';
+let sessionVersion = 0;
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
+  const startedVersion = sessionVersion;
   const res = await fetch(BASE + url, {
     ...init,
     credentials: 'include',
     headers: init?.body instanceof FormData
       ? init.headers : { 'Content-Type': 'application/json', ...init?.headers },
   });
-  if (res.status === 401 && url !== '/auth/login' && url !== '/auth/logout') {
+  if (res.ok && (url === '/auth/login' || url === '/auth/logout')) sessionVersion++;
+  if (res.status === 401 && startedVersion === sessionVersion && url !== '/auth/login' && url !== '/auth/logout') {
     window.dispatchEvent(new Event('staff-session-ended'));
   }
   if (!res.ok) {

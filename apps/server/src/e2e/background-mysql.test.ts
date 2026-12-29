@@ -8,6 +8,8 @@ import { PortalWorker, applySnapshot } from '../portal/worker.js';
 import { requestRow, detail } from '../portal/store.js';
 import { MysqlNaryadRepo } from '../repos/mysql/naryad.repo.js';
 import { NaryadService } from '../services/naryad.service.js';
+import { deliverWebPush } from '../push/queue.js';
+import type { pushCredentials } from '../push/protocol.js';
 
 describe.skipIf(process.env.PORTAL_MYSQL_TEST !== '1')('Фоновые операции на отдельной MySQL', () => {
   const pool = getPool();
@@ -114,5 +116,27 @@ describe.skipIf(process.env.PORTAL_MYSQL_TEST !== '1')('Фоновые опер�
     await pool.execute('UPDATE portal_files SET content=? WHERE id=?', [Buffer.from('new synthetic content'), file.insertId]);
     const [[saved]] = await pool.query<RowDataPacket[]>('SELECT byte_size,OCTET_LENGTH(content) AS actual FROM portal_files WHERE id=?', [file.insertId]);
     expect(saved.byte_size).toBe(saved.actual);
+  });
+
+  it('очищает истёкшие push-задания с будущим сроком отправки, сохраняя действующие отложенные', async () => {
+    const endpoint = 'https://example.invalid/synthetic-' + randomUUID();
+    const [subscription] = await pool.execute<import('mysql2/promise').ResultSetHeader>(
+      'INSERT INTO web_push_subscriptions(user_id,endpoint_hash,endpoint,p256dh,auth_secret) VALUES(1,UNHEX(SHA2(?,256)),?,?,?)',
+      [endpoint, endpoint, 'unused-synthetic-public-value', 'unused-synthetic-value']);
+    try {
+      await pool.execute(`INSERT INTO web_push_jobs(subscription_id,recipient_id,naryad_id,kind,due_at,expires_at)
+        VALUES(?,1,1,'new',UTC_TIMESTAMP()+INTERVAL 1 DAY,UTC_TIMESTAMP()-INTERVAL 1 SECOND),
+              (?,1,1,'new',UTC_TIMESTAMP()+INTERVAL 1 DAY,UTC_TIMESTAMP()+INTERVAL 2 DAY)`,
+      [subscription.insertId, subscription.insertId]);
+      const send = vi.fn().mockResolvedValue(201);
+      await deliverWebPush(pool, {} as ReturnType<typeof pushCredentials>, send);
+      expect(send).not.toHaveBeenCalled();
+      const [jobs] = await pool.query<RowDataPacket[]>(
+        'SELECT expires_at>UTC_TIMESTAMP() AS alive FROM web_push_jobs WHERE subscription_id=?', [subscription.insertId]);
+      expect(jobs).toMatchObject([{ alive: 1 }]);
+      expect(jobs).toHaveLength(1);
+    } finally {
+      await pool.execute('DELETE FROM web_push_subscriptions WHERE id=?', [subscription.insertId]);
+    }
   });
 });

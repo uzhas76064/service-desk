@@ -24,3 +24,25 @@ it('передаёт проверенную сервером ошибку имп
     new ApiError(400, 'Заголовки колонок должны быть уникальными'),
   );
 });
+
+it('запоздалый 401 старой сессии не завершает новый успешный вход', async () => {
+  let finish!: (response: Response) => void;
+  const previous = new Promise<Response>((resolve) => { finish = resolve; });
+  vi.stubGlobal('fetch', vi.fn()
+    .mockReturnValueOnce(previous)
+    .mockResolvedValueOnce(Response.json({ id: 1, login: 'synthetic', full_name: 'Тест', role: 'admin', executor_id: null }))
+    .mockResolvedValueOnce(Response.json({ error: 'Сессия истекла' }, { status: 401 })));
+  const ended = vi.fn();
+  window.addEventListener('staff-session-ended', ended);
+  try {
+    const old = api.naryads.list({}).catch((error) => error);
+    await api.auth.login({ login: 'synthetic', password: crypto.randomUUID() });
+    finish(Response.json({ error: 'Старая сессия истекла' }, { status: 401 }));
+    expect(await old).toBeInstanceOf(ApiError);
+    expect(ended).not.toHaveBeenCalled();
+    await expect(api.naryads.list({})).rejects.toBeInstanceOf(ApiError);
+    expect(ended).toHaveBeenCalledTimes(1);
+  } finally {
+    window.removeEventListener('staff-session-ended', ended);
+  }
+});

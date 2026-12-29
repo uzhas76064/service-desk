@@ -332,6 +332,7 @@ CREATE TABLE web_push_jobs (
   due_at DATETIME NOT NULL,
   expires_at DATETIME NOT NULL,
   INDEX ix_web_push_due (due_at, id),
+  INDEX ix_web_push_expiry (expires_at),
   CONSTRAINT fk_web_push_subscription FOREIGN KEY (subscription_id)
     REFERENCES web_push_subscriptions(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
