@@ -224,11 +224,7 @@ export function portalRoutes(
     let active: Promise<void> | undefined;
     const timer = setInterval(() => {
       if (active) return;
-      active = (async () => {
-        for (let i = 0; i < 20 && (await worker.step()); i++) {
-          /* bounded batch */
-        }
-      })()
+      active = worker.runBatch().then(() => {})
         .catch(() => console.warn('portal_worker_unavailable'))
         .finally(() => {
           active = undefined;

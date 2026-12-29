@@ -14,6 +14,7 @@ export const publicStatus: Record<NaryadStatus, PortalStatus> = {
   cancelled: 'cancelled',
 };
 export interface DeskSnapshot {
+  cursor?: number;
   version: number;
   engineer: string | null;
   status: NaryadStatus;
@@ -70,6 +71,7 @@ export class LocalDesk implements DeskAdapter {
       status: NaryadStatus;
       result: string | null;
       completed: Date | null;
+      last_event_id: number | string;
       event_id: number | null;
       next_status: NaryadStatus | null;
       at: Date;
@@ -78,14 +80,16 @@ export class LocalDesk implements DeskAdapter {
       `
       SELECT n.version,x.full_name AS engineer,n.status, CASE WHEN n.status='done' THEN n.resolution WHEN n.status='cancelled' THEN n.cancel_reason END AS result,
       CASE WHEN n.status='done' THEN n.done_at WHEN n.status='cancelled' THEN n.updated_at END AS completed,
-      e.id AS event_id, COALESCE(e.to_status,JSON_UNQUOTE(JSON_EXTRACT(e.changes,'$.status.new'))) AS next_status,e.created_at AS at FROM naryads n
+      recent.last_event_id, e.id AS event_id, COALESCE(e.to_status,JSON_UNQUOTE(JSON_EXTRACT(e.changes,'$.status.new'))) AS next_status,e.created_at AS at FROM naryads n
       LEFT JOIN executors x ON x.id=n.executor_id
+      CROSS JOIN (SELECT COALESCE(MAX(id),0) AS last_event_id FROM naryad_events WHERE naryad_id=?) recent
       LEFT JOIN naryad_events e ON e.naryad_id=n.id AND e.id>? AND (e.to_status IS NOT NULL OR JSON_EXTRACT(e.changes,'$.status.new') IS NOT NULL)
       WHERE n.id=? ORDER BY e.id`,
-      [after, id],
+      [id, after, id],
     );
     if (!data.length) throw new PermanentFailure('ticket_missing');
     return {
+      cursor: Number(data[0].last_event_id),
       version: data[0].version,
       engineer: data[0].engineer,
       status: data[0].status,

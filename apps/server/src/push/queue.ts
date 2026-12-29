@@ -50,6 +50,11 @@ const titles: Record<string, string> = {
 };
 
 export async function deliverWebPush(pool: Pool, credentials: ReturnType<typeof pushCredentials>, send = sendPush) {
+  const [[pending]] = await pool.query<RowDataPacket[]>(
+    `SELECT EXISTS(SELECT 1 FROM web_push_jobs WHERE due_at <= UTC_TIMESTAMP())
+       OR EXISTS(SELECT 1 FROM web_push_jobs WHERE expires_at <= UTC_TIMESTAMP()) AS ready`,
+  );
+  if (!pending.ready) return;
   const db = await pool.getConnection();
   const lockKey = "CONCAT('desk.webpush.', LEFT(SHA2(DATABASE(), 256), 40))";
   try {

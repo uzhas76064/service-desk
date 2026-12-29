@@ -15,6 +15,7 @@ export async function applySnapshot(db: Db, r: RequestRow, s: DeskSnapshot) {
     if (next !== status) await entry(db, r.id, 'status', statusLabels[next], true, event.at);
     status = next;
   }
+  cursor = Math.max(cursor, s.cursor ?? 0);
   const next = display(publicStatus[s.status]);
   if (next !== status) await entry(db, r.id, 'status', statusLabels[next], true);
   const changed =
@@ -57,12 +58,28 @@ export class PortalWorker {
     private desk: DeskAdapter,
   ) {}
   async step(): Promise<boolean> {
+    return (await this.runBatch(1)) > 0;
+  }
+
+  async runBatch(limit = 20): Promise<number> {
+    const pending = await rows<{ request_id: string }>(
+      this.pool,
+      'SELECT request_id FROM portal_jobs WHERE due <= UTC_TIMESTAMP(3) ORDER BY due, request_id LIMIT ?',
+      [limit],
+    );
+    let processed = 0;
+    for (const job of pending) {
+      if (await this.process(job.request_id)) processed++;
+    }
+    return processed;
+  }
+
+  private async process(requestId: string): Promise<boolean> {
     return transaction(this.pool, async (db) => {
       const [r] = await rows<RequestRow>(
         db,
-        `SELECT r.* FROM portal_requests r
-         WHERE r.id = (SELECT request_id FROM portal_jobs WHERE due <= UTC_TIMESTAMP(3) ORDER BY due, request_id LIMIT 1)
-         FOR UPDATE SKIP LOCKED`,
+        'SELECT * FROM portal_requests WHERE id=? FOR UPDATE SKIP LOCKED',
+        [requestId],
       );
       if (!r) return false;
       const [job] = await rows<{

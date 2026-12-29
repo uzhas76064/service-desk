@@ -103,7 +103,7 @@ export async function detail(db: Db, row: RequestRow): Promise<PortalDetail> {
   );
   const files = await rows<PortalFile>(
     db,
-    'SELECT id,name,OCTET_LENGTH(content) AS size FROM portal_files WHERE request_id=? ORDER BY id',
+    'SELECT id,name,byte_size AS size FROM portal_files WHERE request_id=? ORDER BY id',
     [row.id],
   );
   const [job] = await rows<{ failed: number }>(

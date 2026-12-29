@@ -213,6 +213,7 @@ CREATE TABLE naryad_events (
   created_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT fk_e_naryad FOREIGN KEY (naryad_id) REFERENCES naryads(id) ON DELETE CASCADE,
   INDEX ix_e_naryad (naryad_id, created_at),
+  INDEX ix_e_naryad_id (naryad_id, id),
   INDEX ix_e_created (created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
@@ -296,6 +297,7 @@ CREATE TABLE portal_entries (
 CREATE TABLE portal_files (
  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, request_id CHAR(36) NOT NULL,
  name VARCHAR(160) NOT NULL, mime VARCHAR(64) NOT NULL, content MEDIUMBLOB NOT NULL,
+ byte_size INT UNSIGNED GENERATED ALWAYS AS (OCTET_LENGTH(content)) STORED,
  FOREIGN KEY (request_id) REFERENCES portal_requests(id), INDEX(request_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 

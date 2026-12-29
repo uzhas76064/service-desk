@@ -37,6 +37,9 @@ try {
     samples.sort((a, b) => a - b);
     console.log(JSON.stringify({ work_items: count, ...queries, median_ms: Number(((samples[2] + samples[3]) / 2).toFixed(2)), samples: 6 }));
   }
+} catch (error) {
+  console.error('Не удалось выполнить синтетический замер', error.code ?? 'BENCHMARK_ERROR');
+  process.exitCode = 1;
 } finally {
   await pool.end();
 }

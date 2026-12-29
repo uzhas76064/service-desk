@@ -41,14 +41,19 @@ export function portalAuth(app: FastifyInstance, pool: Pool) {
     httpOnly: true,
     sameSite: 'strict' as const,
   };
+  let cleaning: Promise<unknown> | undefined;
   const cleanup = setInterval(() => {
     for (const [key, rate] of rates) if (rate.until <= Date.now()) rates.delete(key);
-    void write(pool, 'DELETE FROM portal_sessions WHERE expires<=UTC_TIMESTAMP()').catch(() =>
-      console.warn('portal_session_cleanup_failed'),
-    );
+    if (cleaning) return;
+    cleaning = write(pool, 'DELETE FROM portal_sessions WHERE expires<=UTC_TIMESTAMP()')
+      .catch(() => console.warn('portal_session_cleanup_failed'))
+      .finally(() => { cleaning = undefined; });
   }, 60000);
   cleanup.unref();
-  app.addHook('onClose', async () => clearInterval(cleanup));
+  app.addHook('onClose', async () => {
+    clearInterval(cleanup);
+    await cleaning;
+  });
   app.addHook('onRequest', async (req, reply) => {
     reply.header('Cache-Control', 'private, no-store');
     guardOrigin(req);
