@@ -26,7 +26,8 @@ it('организация хранит несколько адресов и д�
       method: 'POST', url: '/api/organizations', headers: employee, payload: { name: 'Другая организация' },
     })).statusCode).toBe(403);
     const directory = await app.inject({ method: 'GET', url: '/api/organizations', headers: employee });
-    expect(directory.json()).toEqual([{ id, name, addresses: [first.json(), second.json()] }]);
+    expect(directory.json()).toEqual([{ id, name, inn: null, contact_name: null, phone: null, phone_extra: null,
+      addresses: [first.json(), second.json()] }]);
     const order = await app.inject({
       method: 'POST', url: '/api/naryads', headers: employee,
       payload: { title: 'Выезд', client_id: id, org_name: name, address: second.json().address },

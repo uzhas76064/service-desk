@@ -7,6 +7,7 @@ import { useToast } from '../../components/Toast.js';
 import { WorkItemsEditor } from './WorkItemsEditor.js';
 import { OrganizationFields } from './OrganizationFields.js';
 import { useAuth } from '../../auth.js';
+import { Autocomplete } from '../../components/Autocomplete.js';
 
 export interface FormValues {
   title: string;
@@ -24,6 +25,7 @@ export interface FormValues {
   planned_date: string;
   planned_time: string;
   kkt_model: string;
+  kkt_id: string;
   kkt_serial: string;
   template_id: string;
   work_items: { work_type_id: string; qty: number }[];
@@ -32,7 +34,7 @@ export interface FormValues {
 const DEFAULTS: FormValues = {
   title: '', client_id: '', org_name: '', address: '', contact_name: '', phone: '', phone_extra: '',
   priority: 'normal', description: '', is_onsite: false, in_settlement: true,
-  executor_id: '', planned_date: '', planned_time: '', kkt_model: '', kkt_serial: '',
+  executor_id: '', planned_date: '', planned_time: '', kkt_model: '', kkt_serial: '', kkt_id: '',
   template_id: '', work_items: [],
 };
 
@@ -56,6 +58,7 @@ export function NaryadForm() {
   const { data: workTypes } = useQuery({ queryKey: ['work-types'], queryFn: api.workTypes.list });
   const { data: templates } = useQuery({ queryKey: ['templates'], queryFn: api.templates.list });
   const directory = useQuery({ queryKey: ['organizations'], queryFn: api.organizations.list });
+  const kkts = useQuery({ queryKey: ['kkts'], queryFn: api.kkts.list });
 
   const { register, handleSubmit, reset, control, setValue, watch, formState: { errors } } = useForm<FormValues>({
     defaultValues: DEFAULTS,
@@ -82,6 +85,7 @@ export function NaryadForm() {
       planned_date: isEdit ? n.planned_date || '' : '',
       planned_time: isEdit ? n.planned_time?.slice(0, 5) || '' : '',
       kkt_model: n.kkt_model || '',
+      kkt_id: n.kkt_id ? String(n.kkt_id) : '',
       kkt_serial: n.kkt_serial || '',
       template_id: '',
       work_items: (n.work_items || []).map((wi: any) => ({
@@ -122,6 +126,10 @@ export function NaryadForm() {
       setValue('org_name', p.org_name);
     }
     if (p.address) setValue('address', p.address);
+    if (p.kkt_model) {
+      setValue('kkt_id', '');
+      setValue('kkt_model', p.kkt_model);
+    }
     if (p.is_onsite != null) setValue('is_onsite', p.is_onsite);
     if (p.work_items) setValue('work_items', p.work_items.map((wi: any) => ({
       work_type_id: String(wi.work_type_id), qty: wi.qty || 1,
@@ -132,6 +140,7 @@ export function NaryadForm() {
     const payload: any = {
       ...vals,
       client_id: vals.client_id ? Number(vals.client_id) : null,
+      kkt_id: vals.kkt_id ? Number(vals.kkt_id) : null,
       executor_id: vals.executor_id ? Number(vals.executor_id) : null,
       work_items: vals.work_items.map((wi) => ({
         work_type_id: Number(wi.work_type_id),
@@ -186,7 +195,7 @@ export function NaryadForm() {
             </div>
             {directory.error && <p role="alert">Справочник организаций недоступен. Можно ввести данные вручную.</p>}
             <OrganizationFields organizations={directory.data ?? []} clientId={watch('client_id')}
-              address={watch('address')} register={register} setValue={setValue} />
+              orgName={watch('org_name')} address={watch('address')} setValue={setValue} />
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
               <div className="form-group">
                 <label className="form-label">Контактное лицо</label>
@@ -253,11 +262,12 @@ export function NaryadForm() {
             </div>
 
             <div className="card" style={{ marginTop: 8 }}>
+              {kkts.error && <p role="alert">Список ККТ недоступен. Можно ввести название вручную.</p>}
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-                <div className="form-group">
-                  <label className="form-label">Модель ККТ</label>
-                  <input className="form-input" {...register('kkt_model')} />
-                </div>
+                <Autocomplete label="ККТ" value={watch('kkt_model')} maxLength={100} placeholder="Название ККТ"
+                  options={(kkts.data ?? []).map((entry) => ({ id: String(entry.id), label: entry.name }))}
+                  onChange={(value) => { setValue('kkt_model', value, { shouldDirty: true }); setValue('kkt_id', '', { shouldDirty: true }); }}
+                  onSelect={(option) => { setValue('kkt_model', option.label, { shouldDirty: true }); setValue('kkt_id', option.id, { shouldDirty: true }); }} />
                 <div className="form-group">
                   <label className="form-label">Серийный №</label>
                   <input className="form-input" {...register('kkt_serial')} />

@@ -1,73 +1,114 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { Organization, OrganizationInput } from '@service-desk/shared';
 import { api } from '../../api.js';
 import { useAuth } from '../../auth.js';
+
+function OrganizationForm({ organization, onClose, onSaved }: {
+  organization: Organization | null;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const [name, setName] = useState(organization?.name ?? '');
+  const [inn, setInn] = useState(organization?.inn ?? '');
+  const [contact, setContact] = useState(organization?.contact_name ?? '');
+  const [phone, setPhone] = useState(organization?.phone ?? '');
+  const [extra, setExtra] = useState(organization?.phone_extra ?? '');
+  const [addresses, setAddresses] = useState(organization?.addresses.length ? organization.addresses.map((entry) => entry.address) : ['']);
+  const save = useMutation({
+    mutationFn: (data: OrganizationInput) => organization
+      ? api.organizations.update(organization.id, data) : api.organizations.create(data),
+    onSuccess: onSaved,
+  });
+
+  return (
+    <form className="card directory-editor" onSubmit={(event) => {
+      event.preventDefault();
+      save.mutate({ name, inn, contact_name: contact, phone, phone_extra: extra,
+        addresses: addresses.map((address) => address.trim()).filter(Boolean) });
+    }}>
+      <h3>{organization ? 'Карточка организации' : 'Новая организация'}</h3>
+      <fieldset disabled={save.isPending}>
+        <div className="directory-form-grid">
+          <label className="form-group">Наименование организации *
+            <input className="form-input" required maxLength={255} value={name} onChange={(event) => setName(event.target.value)} />
+          </label>
+          <label className="form-group">ИНН
+            <input className="form-input" inputMode="numeric" pattern="[0-9]{10}([0-9]{2})?" title="10 или 12 цифр" maxLength={12}
+              value={inn} onChange={(event) => setInn(event.target.value)} />
+          </label>
+          <label className="form-group">Контактное лицо
+            <input className="form-input" maxLength={128} value={contact} onChange={(event) => setContact(event.target.value)} />
+          </label>
+          <label className="form-group">Телефон
+            <input className="form-input" type="tel" maxLength={20} value={phone} onChange={(event) => setPhone(event.target.value)} />
+          </label>
+          <label className="form-group">Доп. телефон
+            <input className="form-input" type="tel" maxLength={20} value={extra} onChange={(event) => setExtra(event.target.value)} />
+          </label>
+        </div>
+        <div className="form-group">
+          <div className="form-label">Адреса установки ККТ</div>
+          {addresses.map((address, index) => (
+            <div className="directory-address" key={index}>
+              <input className="form-input" aria-label={`Адрес установки ККТ ${index + 1}`} maxLength={500} value={address}
+                onChange={(event) => setAddresses((rows) => rows.map((value, row) => row === index ? event.target.value : value))} />
+              <button type="button" className="btn btn-sm" aria-label={`Убрать адрес ${index + 1}`}
+                onClick={() => setAddresses((rows) => rows.filter((_, row) => row !== index))}>Убрать</button>
+            </div>
+          ))}
+          <button type="button" className="btn btn-sm" disabled={addresses.length >= 100}
+            onClick={() => setAddresses((rows) => [...rows, ''])}>Добавить адрес</button>
+        </div>
+        <div className="directory-actions">
+          <button className="btn btn-primary" disabled={!name.trim()}>{save.isPending ? 'Сохранение…' : 'Сохранить организацию'}</button>
+          <button type="button" className="btn" onClick={onClose}>Отмена</button>
+        </div>
+      </fieldset>
+      {save.error && <p className="error-msg" role="alert">{save.error.message}</p>}
+    </form>
+  );
+}
 
 export function OrganizationList() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const directory = useQuery({ queryKey: ['organizations'], queryFn: api.organizations.list });
-  const [name, setName] = useState('');
-  const [address, setAddress] = useState('');
-  const [selectedId, setSelectedId] = useState<number>();
-  const selected = directory.data?.find((organization) => organization.id === selectedId) ?? directory.data?.[0];
+  const [editing, setEditing] = useState<Organization | null>();
+  const [search, setSearch] = useState('');
   const canManage = user?.role === 'admin';
-
-  const create = useMutation({
-    mutationFn: api.organizations.create,
-    onSuccess: (organization) => {
-      queryClient.setQueryData<typeof directory.data>(['organizations'], (rows) => [...(rows ?? []), organization]);
-      setName('');
-      setAddress('');
-      setSelectedId(organization.id);
-      void queryClient.invalidateQueries({ queryKey: ['organizations'] });
-    },
-  });
-  const addAddress = useMutation({
-    mutationFn: ({ id, value }: { id: number; value: string }) => api.organizations.addAddress(id, value),
-    onSuccess: (_, { id }) => {
-      setSelectedId(id);
-      setAddress('');
-      void queryClient.invalidateQueries({ queryKey: ['organizations'] });
-    },
-  });
+  const query = search.trim().toLocaleLowerCase('ru');
+  const rows = (directory.data ?? []).filter((organization) =>
+    [organization.name, organization.inn, organization.contact_name, organization.phone, organization.phone_extra,
+      ...organization.addresses.map((entry) => entry.address)].join(' ').toLocaleLowerCase('ru').includes(query));
 
   return (
     <div>
-      <h2>Организации</h2>
-      {canManage && (
-        <form className="card" onSubmit={(event) => { event.preventDefault(); create.mutate(name.trim()); }}>
-          <label className="form-label" htmlFor="new-organization">Название новой организации</label>
-          <input id="new-organization" className="form-input" required maxLength={255} value={name}
-            onChange={(event) => setName(event.target.value)} />
-          <button className="btn btn-primary" disabled={!name.trim() || create.isPending}>Добавить организацию</button>
-          {create.error && <p className="error-msg" role="alert">{create.error.message}</p>}
-        </form>
-      )}
+      <div className="directory-toolbar">
+        <h2>Организации</h2>
+        {canManage && <button className="btn btn-primary" onClick={() => setEditing(null)}>Добавить организацию</button>}
+      </div>
+      {canManage && editing !== undefined && <OrganizationForm key={editing?.id ?? 'new'} organization={editing}
+        onClose={() => setEditing(undefined)} onSaved={() => {
+          setEditing(undefined);
+          void queryClient.invalidateQueries({ queryKey: ['organizations'] });
+        }} />}
+      <label className="form-group directory-search">Поиск организаций
+        <input className="form-input" type="search" value={search} placeholder="Название, ИНН, адрес или контакт"
+          onChange={(event) => setSearch(event.target.value)} />
+      </label>
       {directory.isLoading && <p>Загрузка организаций…</p>}
       {directory.error && <p className="error-msg" role="alert">{directory.error.message}</p>}
-      {directory.data?.length === 0 && <p>В справочнике пока нет организаций.</p>}
-      {selected && (
-        <section className="card">
-          <label className="form-label" htmlFor="directory-organization">Организация</label>
-          <select id="directory-organization" className="form-input" value={selected.id} disabled={addAddress.isPending}
-            onChange={(event) => { setSelectedId(Number(event.target.value)); setAddress(''); addAddress.reset(); }}>
-            {directory.data?.map((organization) => <option key={organization.id} value={organization.id}>{organization.name}</option>)}
-          </select>
-          {selected.addresses.length
-            ? <ul>{selected.addresses.map((entry) => <li key={entry.id}>{entry.address}</li>)}</ul>
-            : <p>Адреса ещё не добавлены.</p>}
-          {canManage && (
-            <form onSubmit={(event) => { event.preventDefault(); addAddress.mutate({ id: selected.id, value: address.trim() }); }}>
-              <label className="form-label" htmlFor="new-organization-address">Новый адрес</label>
-              <input id="new-organization-address" className="form-input" required maxLength={500} value={address}
-                onChange={(event) => setAddress(event.target.value)} />
-              <button className="btn btn-primary" disabled={!address.trim() || addAddress.isPending}>Добавить адрес</button>
-              {addAddress.error && <p className="error-msg" role="alert">{addAddress.error.message}</p>}
-            </form>
-          )}
-        </section>
-      )}
+      {directory.data && rows.length === 0 && <p>{query ? 'Организации не найдены.' : 'В справочнике пока нет организаций.'}</p>}
+      {rows.length > 0 && <div className="table-wrap"><table className="data-table directory-table">
+        <thead><tr><th>Наименование организации</th><th>ИНН</th><th>Адреса установки ККТ</th><th>Контактное лицо</th><th>Телефон</th><th>Доп. телефон</th>{canManage && <th>Действия</th>}</tr></thead>
+        <tbody>{rows.map((organization) => <tr key={organization.id}>
+          <td><strong>{organization.name}</strong></td><td>{organization.inn || '—'}</td>
+          <td>{organization.addresses.length ? <ul className="directory-addresses">{organization.addresses.map((entry) => <li key={entry.id}>{entry.address}</li>)}</ul> : '—'}</td>
+          <td>{organization.contact_name || '—'}</td><td>{organization.phone || '—'}</td><td>{organization.phone_extra || '—'}</td>
+          {canManage && <td><button className="btn btn-sm" onClick={() => setEditing(organization)}>Открыть карточку</button></td>}
+        </tr>)}</tbody>
+      </table></div>}
     </div>
   );
 }

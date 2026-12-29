@@ -86,6 +86,7 @@ export class MemoryNaryadRepo implements INaryadRepo {
       id: this.nextId++,
       legacy_id: null,
       client_id: data.client_id ?? null,
+      kkt_id: data.kkt_id ?? null,
       title: data.title,
       org_name: data.org_name ?? null,
       address: data.address ?? null,
@@ -153,7 +154,7 @@ export class MemoryNaryadRepo implements INaryadRepo {
       'title', 'org_name', 'address', 'contacts_raw', 'contact_name',
       'phone', 'phone_extra', 'priority', 'is_onsite', 'in_settlement',
       'planned_date', 'planned_time', 'deadline_at', 'kkt_model', 'kkt_serial',
-      'client_id', 'executor_id',
+      'client_id', 'kkt_id', 'executor_id',
     ] as const;
 
     const rec = n as unknown as Record<string, unknown>;

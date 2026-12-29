@@ -1,5 +1,6 @@
 import type {
   Organization, OrganizationAddress, SessionUser, NaryadDetail, NaryadWithItems,
+  OrganizationInput, Kkt,
   PaginatedResult, CreateNaryad, UpdateNaryad, ChangeStatus, Executor,
   CreateExecutor, UpdateExecutor, WorkType, CreateWorkType, UpdateWorkType,
   ImportBatch, NaryadTemplate, CreateTemplate, UpdateTemplate, PublicExecutor,
@@ -59,10 +60,17 @@ export const api = {
   },
   organizations: {
     list: () => request<Organization[]>('/organizations'),
-    create: (name: string) =>
-      request<Organization>('/organizations', { method: 'POST', body: JSON.stringify({ name }) }),
+    create: (data: OrganizationInput) =>
+      request<Organization>('/organizations', { method: 'POST', body: JSON.stringify(data) }),
+    update: (id: number, data: OrganizationInput) =>
+      request<Organization>(`/organizations/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
     addAddress: (id: number, address: string) =>
       request<OrganizationAddress>(`/organizations/${id}/addresses`, { method: 'POST', body: JSON.stringify({ address }) }),
+  },
+  kkts: {
+    list: () => request<Kkt[]>('/kkts'),
+    create: (name: string) => request<Kkt>('/kkts', { method: 'POST', body: JSON.stringify({ name }) }),
+    update: (id: number, name: string) => request<Kkt>(`/kkts/${id}`, { method: 'PUT', body: JSON.stringify({ name }) }),
   },
   auth: {
     login: (data: { login: string; password: string }) =>

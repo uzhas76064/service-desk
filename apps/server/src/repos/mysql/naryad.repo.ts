@@ -113,8 +113,8 @@ export class MysqlNaryadRepo implements INaryadRepo {
         `INSERT INTO naryads (title, org_name, address, contacts_raw, contact_name, phone, phone_extra,
          priority, description, is_onsite, in_settlement, status, executor_id,
          planned_date, planned_time, deadline_at, kkt_model, kkt_serial,
-         client_id, template_id, source, import_batch_id, created_by${portalKey ? ', portal_key' : ''})
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?${portalKey ? ', ?' : ''})`,
+         client_id, kkt_id, template_id, source, import_batch_id, created_by${portalKey ? ', portal_key' : ''})
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?${portalKey ? ', ?' : ''})`,
         [
           data.title, data.org_name ?? null, data.address ?? null, data.contacts_raw ?? null,
           data.contact_name ?? null, phone, data.phone_extra ?? null,
@@ -122,7 +122,7 @@ export class MysqlNaryadRepo implements INaryadRepo {
           status, data.executor_id ?? null,
           data.planned_date ?? null, data.planned_time ?? null, data.deadline_at ?? null,
           data.kkt_model ?? null, data.kkt_serial ?? null,
-          data.client_id ?? null, data.template_id ?? null, importBatchId ? 'import' : 'manual',
+          data.client_id ?? null, data.kkt_id ?? null, data.template_id ?? null, importBatchId ? 'import' : 'manual',
           importBatchId ?? null, actor.id, ...(portalKey ? [portalKey] : []),
         ],
       );
@@ -178,7 +178,7 @@ export class MysqlNaryadRepo implements INaryadRepo {
         'title', 'org_name', 'address', 'contacts_raw', 'contact_name',
         'phone_extra', 'priority', 'is_onsite', 'in_settlement',
         'planned_date', 'planned_time', 'deadline_at', 'kkt_model', 'kkt_serial',
-        'client_id', 'executor_id',
+        'client_id', 'kkt_id', 'executor_id',
       ] as const;
 
       for (const f of fields) {

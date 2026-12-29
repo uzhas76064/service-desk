@@ -17,6 +17,34 @@
   --btn-color: #6b4a2a;
 }
 
+.directory-toolbar, .directory-actions, .directory-address { display: flex; align-items: center; gap: 8px; }
+.directory-toolbar { flex-wrap: wrap; margin-bottom: 12px; }
+.directory-toolbar h2 { margin: 0; }
+.directory-editor { margin-bottom: 12px; }
+.directory-editor h3 { margin-top: 0; }
+.directory-editor fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+.directory-form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px 16px; }
+.directory-search { display: block; max-width: 480px; }
+.directory-address { margin-bottom: 8px; }
+.directory-address .form-input { flex: 1; min-width: 0; }
+.directory-addresses { margin: 0; padding-left: 16px; }
+.directory-table td { vertical-align: top; }
+.autocomplete { position: relative; min-width: 0; }
+.autocomplete .form-label { font-size: 13px; }
+.autocomplete-control { display: flex; }
+.autocomplete-control .form-input { min-width: 0; flex: 1; border-radius: 3px 0 0 3px; }
+.autocomplete-toggle { border-radius: 0 3px 3px 0; padding: 4px 8px; }
+.autocomplete-options {
+  position: absolute; top: 100%; left: 0; right: 0; z-index: 30; max-height: 240px;
+  margin: 0; padding: 3px 0; overflow-y: auto; list-style: none;
+  background: var(--white); border: 1px solid var(--border); border-radius: 3px;
+  box-shadow: 0 3px 8px #0002;
+}
+.autocomplete-options li { padding: 6px 10px; overflow-wrap: anywhere; cursor: pointer; }
+.autocomplete-options li[aria-selected="true"] { background: var(--row-hover); }
+.autocomplete-options small { display: block; font-size: 13px; }
+.autocomplete-options .autocomplete-empty { cursor: default; }
+
 *, *::before, *::after { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
 body {

@@ -66,6 +66,7 @@ function makeNaryad(id: number): Naryad {
     id,
     legacy_id: null,
     client_id: null,
+    kkt_id: null,
     title: `${orgs[orgIdx]}, ${workTypes[wtIdx].name}`,
     org_name: orgs[orgIdx],
     address: addresses[id % addresses.length],

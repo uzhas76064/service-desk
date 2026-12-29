@@ -1,53 +1,48 @@
-import { useId } from 'react';
 import type { Organization } from '@service-desk/shared';
-import type { UseFormRegister, UseFormSetValue } from 'react-hook-form';
+import type { UseFormSetValue } from 'react-hook-form';
 import type { FormValues } from './NaryadForm.js';
+import { Autocomplete } from '../../components/Autocomplete.js';
 
 interface Props {
   organizations: Organization[];
   clientId: string;
+  orgName: string;
   address: string;
-  register: UseFormRegister<FormValues>;
   setValue: UseFormSetValue<FormValues>;
 }
 
-export function OrganizationFields({ organizations, clientId, address, register, setValue }: Props) {
-  const id = useId();
+export function OrganizationFields({ organizations, clientId, orgName, address, setValue }: Props) {
   const organization = organizations.find((entry) => String(entry.id) === clientId);
   const addresses = organization?.addresses ?? [];
-  const selected = addresses.find((entry) => entry.address === address);
   const dirty = { shouldDirty: true };
   return (
     <>
-      <div className="form-group">
-        <label className="form-label" htmlFor={id + '-organization'}>Организация*</label>
-        <select id={id + '-organization'} className="form-input" value={organization?.id ?? ''}
-          onChange={(event) => {
-            const next = organizations.find((entry) => String(entry.id) === event.target.value);
-            setValue('client_id', event.target.value, dirty);
-            setValue('org_name', next?.name ?? '', dirty);
+      <Autocomplete label="Организация*" value={orgName} maxLength={255} placeholder="Начните вводить название или ИНН"
+        options={organizations.map((entry) => ({ id: String(entry.id), label: entry.name,
+          detail: [entry.inn && `ИНН ${entry.inn}`, entry.contact_name].filter(Boolean).join(' · '), search: entry.inn ?? '' }))}
+        onChange={(value) => {
+          setValue('org_name', value, dirty);
+          setValue('client_id', '', dirty);
+          if (clientId) {
             setValue('address', '', dirty);
-          }}>
-          <option value="">Ввести вручную</option>
-          {organizations.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
-        </select>
-        {!organization && <input className="form-input" aria-label="Название организации" {...register('org_name')} />}
-      </div>
-      <div className="form-group">
-        <label className="form-label" htmlFor={id + '-address'}>Адрес</label>
-        {addresses.length > 0 && (
-          <select id={id + '-address'} className="form-input" value={selected?.id ?? ''}
-            onChange={(event) => {
-              const next = addresses.find((entry) => String(entry.id) === event.target.value);
-              setValue('address', next?.address ?? '', dirty);
-            }}>
-            <option value="">Ввести вручную</option>
-            {addresses.map((entry) => <option key={entry.id} value={entry.id}>{entry.address}</option>)}
-          </select>
-        )}
-        <input id={addresses.length ? undefined : id + '-address'} className="form-input"
-          aria-label={addresses.length ? 'Адрес наряда' : undefined} {...register('address')} />
-      </div>
+            setValue('contact_name', '', dirty);
+            setValue('phone', '', dirty);
+            setValue('phone_extra', '', dirty);
+          }
+        }}
+        onSelect={(option) => {
+          const next = organizations.find((entry) => String(entry.id) === option.id)!;
+          setValue('client_id', option.id, dirty);
+          setValue('org_name', next.name, dirty);
+          setValue('contact_name', next.contact_name ?? '', dirty);
+          setValue('phone', next.phone ?? '', dirty);
+          setValue('phone_extra', next.phone_extra ?? '', dirty);
+          setValue('address', next.addresses.length === 1 ? next.addresses[0].address : '', dirty);
+        }} />
+      <Autocomplete label="Адрес установки ККТ" value={address} maxLength={500}
+        options={addresses.map((entry) => ({ id: String(entry.id), label: entry.address }))}
+        onChange={(value) => setValue('address', value, dirty)}
+        onSelect={(option) => setValue('address', option.label, dirty)} />
     </>
   );
 }

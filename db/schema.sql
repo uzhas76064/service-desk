@@ -45,6 +45,8 @@ CREATE TABLE clients (
   name_norm           VARCHAR(255) NOT NULL,
   inn                 VARCHAR(12)  NULL,
   phone               VARCHAR(20)  NULL,
+  contact_name        VARCHAR(128) NULL,
+  phone_extra         VARCHAR(20)  NULL,
   note                VARCHAR(500) NULL,
   divizion_client_id  VARCHAR(64)  NULL,
   created_at          DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -59,6 +61,12 @@ CREATE TABLE client_addresses (
   address VARCHAR(500) NOT NULL,
   UNIQUE KEY ux_client_address (client_id, address),
   CONSTRAINT fk_client_address_client FOREIGN KEY (client_id) REFERENCES clients(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE kkts (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(100) NOT NULL,
+  UNIQUE KEY ux_kkts_name (name)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- ---------- Виды работ (из Access ВидыРабот) ----------
@@ -144,6 +152,7 @@ CREATE TABLE naryads (
   deadline_at   DATETIME NULL,
 
   kkt_model     VARCHAR(100) NULL,
+  kkt_id        INT UNSIGNED NULL,
   kkt_serial    VARCHAR(50)  NULL,
 
   resolution    TEXT NULL,
@@ -163,6 +172,7 @@ CREATE TABLE naryads (
   done_at       DATETIME NULL,
 
   CONSTRAINT fk_n_client   FOREIGN KEY (client_id)    REFERENCES clients(id),
+  CONSTRAINT fk_n_kkt      FOREIGN KEY (kkt_id)       REFERENCES kkts(id),
   CONSTRAINT fk_n_executor FOREIGN KEY (executor_id)  REFERENCES executors(id),
   CONSTRAINT fk_n_batch    FOREIGN KEY (import_batch_id) REFERENCES import_batches(id),
   CONSTRAINT fk_n_user     FOREIGN KEY (created_by)   REFERENCES users(id),

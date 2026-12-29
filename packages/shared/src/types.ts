@@ -33,6 +33,8 @@ export interface Client {
   name_norm: string;
   inn: string | null;
   phone: string | null;
+  contact_name: string | null;
+  phone_extra: string | null;
   note: string | null;
   divizion_client_id: string | null;
   created_at: string;
@@ -48,7 +50,16 @@ export interface OrganizationAddress {
 export interface Organization {
   id: number;
   name: string;
+  inn: string | null;
+  contact_name: string | null;
+  phone: string | null;
+  phone_extra: string | null;
   addresses: OrganizationAddress[];
+}
+
+export interface Kkt {
+  id: number;
+  name: string;
 }
 
 export interface WorkType {
@@ -65,6 +76,7 @@ export interface Naryad {
   id: number;
   legacy_id: number | null;
   client_id: number | null;
+  kkt_id: number | null;
   title: string;
   org_name: string | null;
   address: string | null;

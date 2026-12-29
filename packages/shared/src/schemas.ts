@@ -1,14 +1,37 @@
 import { z } from 'zod';
 import { NARYAD_STATUSES } from './statuses.js';
 import { isCalendarDate } from './calendar.js';
+import { normalizePhone } from './phone.js';
+
+const optionalText = (max: number) => z.string().trim().max(max).nullish()
+  .transform((value) => value || null);
+const organizationPhone = z.string().trim().max(20).nullish()
+  .refine((value) => !value || normalizePhone(value) !== null, 'Укажите корректный телефон')
+  .transform((value) => normalizePhone(value));
+const organizationAddress = z.string().trim().min(1, 'Укажите адрес').max(500, 'Адрес должен содержать не более 500 символов');
 
 export const createOrganizationSchema = z.object({
   name: z.string().trim().min(1, 'Укажите название организации').max(255, 'Название должно содержать не более 255 символов'),
+  inn: z.string().trim().nullish().refine((value) => !value || /^\d{10}(\d{2})?$/.test(value), 'ИНН должен содержать 10 или 12 цифр')
+    .transform((value) => value || null),
+  contact_name: optionalText(128),
+  phone: organizationPhone,
+  phone_extra: organizationPhone,
+  addresses: z.array(organizationAddress).max(100, 'Не более 100 адресов').default([])
+    .refine((values) => new Set(values.map((value) => value.toLocaleLowerCase('ru'))).size === values.length, 'Адреса не должны повторяться'),
 });
 
 export const createOrganizationAddressSchema = z.object({
-  address: z.string().trim().min(1, 'Укажите адрес').max(500, 'Адрес должен содержать не более 500 символов'),
+  address: organizationAddress,
 });
+
+export const saveKktSchema = z.object({
+  name: z.string().trim().min(1, 'Укажите название ККТ').max(100, 'Название должно содержать не более 100 символов'),
+});
+
+export type SaveOrganization = z.infer<typeof createOrganizationSchema>;
+export type OrganizationInput = z.input<typeof createOrganizationSchema>;
+export type SaveKkt = z.infer<typeof saveKktSchema>;
 
 export const naryadStatusSchema = z.enum(NARYAD_STATUSES);
 export const prioritySchema = z.enum(['normal', 'urgent']);
@@ -44,6 +67,7 @@ export const createNaryadSchema = z.object({
   kkt_model: z.string().max(100).nullish(),
   kkt_serial: z.string().max(50).nullish(),
   client_id: z.number().int().positive().nullish(),
+  kkt_id: z.number().int().positive().nullish(),
   template_id: z.number().int().positive().nullish(),
   work_items: z.array(workItemSchema).default([]),
 });

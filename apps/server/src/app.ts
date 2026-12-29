@@ -12,6 +12,8 @@ import { NaryadService } from './services/naryad.service.js';
 import { naryadRoutes } from './routes/naryads.js';
 import { organizationRoutes } from './routes/organizations.js';
 import { MemoryOrganizationRepo, MysqlOrganizationRepo } from './repos/organization.repo.js';
+import { MemoryKktRepo, MysqlKktRepo } from './repos/kkt.repo.js';
+import { kktRoutes } from './routes/kkts.js';
 import { executorRoutes } from './routes/executors.js';
 import { workTypeRoutes } from './routes/work-types.js';
 import { templateRoutes } from './routes/templates.js';
@@ -90,7 +92,9 @@ export async function buildApp(opts?: { repo?: 'memory' | 'mysql'; portalWorker?
     importBatchRepo = new MemoryImportBatchRepo();
   }
 
-  const naryadService = new NaryadService(naryadRepo);
+  const organizationRepo = repoMode === 'mysql' ? new MysqlOrganizationRepo(getPool()) : new MemoryOrganizationRepo();
+  const kktRepo = repoMode === 'mysql' ? new MysqlKktRepo(getPool()) : new MemoryKktRepo();
+  const naryadService = new NaryadService(naryadRepo, organizationRepo, kktRepo);
   const importService = new ImportService(importBatchRepo, naryadRepo);
 
   const PUBLIC_PATHS = new Set(['/api/auth/login', '/api/auth/logout', '/api/health']);
@@ -102,7 +106,8 @@ export async function buildApp(opts?: { repo?: 'memory' | 'mysql'; portalWorker?
 
   authRoutes(app, userRepo);
   naryadRoutes(app, naryadService, userRepo);
-  organizationRoutes(app, repoMode === 'mysql' ? new MysqlOrganizationRepo(getPool()) : new MemoryOrganizationRepo());
+  organizationRoutes(app, organizationRepo);
+  kktRoutes(app, kktRepo);
   executorRoutes(app, executorRepo, userRepo);
   workTypeRoutes(app, workTypeRepo);
   templateRoutes(app, templateRepo);

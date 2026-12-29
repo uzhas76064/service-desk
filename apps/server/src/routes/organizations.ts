@@ -7,8 +7,15 @@ export function organizationRoutes(app: FastifyInstance, repo: OrganizationRepo)
   const adminOnly = { preHandler: requireAdmin };
   app.get('/api/organizations', () => repo.list());
   app.post('/api/organizations', adminOnly, async (req, reply) => {
-    const { name } = createOrganizationSchema.parse(req.body);
-    return reply.code(201).send(await repo.create(name));
+    const data = createOrganizationSchema.parse(req.body);
+    return reply.code(201).send(await repo.create(data));
+  });
+  app.put<{ Params: { id: string } }>('/api/organizations/:id', adminOnly, async (req, reply) => {
+    const id = Number(req.params.id);
+    if (!Number.isSafeInteger(id) || id <= 0) return reply.code(400).send({ error: 'Некорректный номер организации' });
+    const organization = await repo.update(id, createOrganizationSchema.parse(req.body));
+    if (!organization) return reply.code(404).send({ error: 'Организация не найдена' });
+    return organization;
   });
   app.post<{ Params: { id: string } }>('/api/organizations/:id/addresses', adminOnly, async (req, reply) => {
     const id = Number(req.params.id);
