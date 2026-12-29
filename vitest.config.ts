@@ -6,6 +6,7 @@ export default defineConfig({
   test: {
     globals: true,
     include: [
+      'tools/**/*.test.mjs',
       'packages/*/src/**/*.test.ts',
       'apps/server/src/**/*.test.ts',
       'apps/web/src/**/*.test.{ts,tsx}',

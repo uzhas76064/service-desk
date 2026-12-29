@@ -41,6 +41,7 @@ ALTER TABLE users
 -- ---------- Клиенты (лёгкий справочник, необязателен для наряда) ----------
 CREATE TABLE clients (
   id                  INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  legacy_id           INT UNSIGNED NULL UNIQUE, -- Клиент.КодКлиента из Access
   name                VARCHAR(255) NOT NULL,
   name_norm           VARCHAR(255) NOT NULL,
   inn                 VARCHAR(12)  NULL,
