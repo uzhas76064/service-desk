@@ -2,6 +2,14 @@
 
 Подготовлено 29 декабря 2026 года. Пользователь подтвердил: на сервере только тестовые данные; нужна **отдельная новая БД** из `exported-db-from-dbeaver/new`. Команды на сервере выполняет пользователь. Удалённое подключение, публикация Git и переключение сервера при подготовке не выполнялись.
 
+## Уточнение по фактическому серверу
+
+Последующий вывод сервера подтвердил запуск через `service-desk-pilot.service` (systemd), пользователь/группа `servicedesk`, рабочий каталог `/srv/service-desk`, Node.js 22.24.0 и npm 10.9.9 из `/opt/service-desk-runtime/node22/bin`, стартовый скрипт `/etc/service-desk/office-pilot.mjs`. Файл окружения передаётся через `--env-file=/srv/service-desk/.env`. MySQL — 8.0.46. Приложение слушает существующий адрес и порт 3011, используемые прокси.
+
+Пользователь проверил unit: прямых директив Environment нет; переопределения NODE_ENV/REPO/PORT в unit не обнаружены. Root-доступ к локальному MySQL через socket подтверждён командой чтения VERSION/CURRENT_USER. Секреты окружения не запрашивались.
+
+Установка Node.js/PM2 и изменение Caddy не нужны. Внешний скрипт проверен: импортирует buildApp по абсолютному пути, запускает панель без Telegram-бота. Его прежний onClose закрывал пул раньше остальных обработчиков (обратный порядок Fastify); подготовлена замена `docs/deployment/office-pilot.mjs` с createShutdown. Новый код готовится рядом; прежний `/srv/service-desk` сохраняется, затем новый каталог занимает тот же путь. Unit systemd и пути сохраняются.
+
 ## Проверенная выгрузка
 
 | Данные | Количество |
@@ -55,135 +63,152 @@ node tools/migrate-access.mjs exported-db-from-dbeaver/new out/access-new-202612
 
 Все пакеты содержат рабочие данные и остаются вне Git в игнорируемом `out/`. Передавайте их по SCP/SFTP в закрытую папку пользователя, не в `apps/web/dist` и не по публичной ссылке. Код не требует публикации ветки на GitHub.
 
-## Команды на сервере: подготовка
+## Команды на фактическом сервере (systemd)
 
-Ниже — Linux/Bash, существующий PM2-процесс `service-desk` и MySQL 8.4. Сначала проверьте фактическую конфигурацию. Не продолжайте при другом имени процесса, порте или способе запуска, пока команды не адаптированы. Caddy менять не требуется.
+Команды выполняются пользователем в одной root-сессии Bash. Уже подтверждён доступ MySQL `root@localhost` через локальный socket без передачи пароля. Каталог передачи `/root/sd-access-20261229` создан с правами 700. Если SSH-сессия прервана, сначала восстановите значения переменных каталогов; не выбирайте новый BACKUP_DIR вместо уже сделанной резервной копии.
 
-```bash
-pwd
-node --version
-npm --version
-mysql --version
-pm2 ls
-```
-
-Нужен Node.js 22 или новее; локальная репетиция выполнена на 25.4.0. Укажите реальные каталоги вместо примеров:
+Загрузите **обновлённые** code.tar.gz, access-new-20261229.tar.gz, DEPLOY.md и SHA256SUMS из локального `out/deploy-new-20261229/` в `/root/sd-access-20261229/` через SCP/SFTP. Предыдущая версия пакета содержала общую инструкцию PM2; она заменена инструкцией systemd. Затем:
 
 ```bash
 set -euo pipefail
 umask 077
-APP_DIR='/реальный/путь/текущего/service-desk'
-PACKAGE_DIR="$HOME/sd-access-20261229"
-RELEASE_DIR="${APP_DIR}.access-20261229"
-BACKUP_DIR="$HOME/sd-backup-$(date +%Y%m%d-%H%M%S)"
-test -f "$APP_DIR/.env"
-test -f "$APP_DIR/ecosystem.config.cjs"
-test ! -e "$RELEASE_DIR"
-mkdir "$RELEASE_DIR" "$BACKUP_DIR"
+APP_DIR=/srv/service-desk
+NEXT_DIR=/srv/service-desk.next-20261229
+PREVIOUS_DIR=/srv/service-desk.previous-20261229
+PACKAGE_DIR=/root/sd-access-20261229
+BACKUP_DIR="/root/sd-backup-$(date +%Y%m%d-%H%M%S)"
+NEW_DB=servicedesk_access_20261229
+NODE=/opt/service-desk-runtime/node22/bin/node
+export PATH="/opt/service-desk-runtime/node22/bin:$PATH"
+unset DB_HOST DB_PORT DB_USER DB_PASSWORD DB_NAME REPO NODE_ENV PORT
 cd "$PACKAGE_DIR"
 sha256sum -c SHA256SUMS
-tar -xzf code.tar.gz -C "$RELEASE_DIR"
-mkdir "$RELEASE_DIR/out"
-tar -xzf access-new-20261229.tar.gz -C "$RELEASE_DIR/out"
-cp "$APP_DIR/.env" "$RELEASE_DIR/.env"
-chmod 600 "$RELEASE_DIR/.env"
-cd "$RELEASE_DIR"
-npm ci
-npm run build
+
+test -d "$APP_DIR"
+test ! -L "$APP_DIR"
+test ! -e "$NEXT_DIR"
+test ! -e "$PREVIOUS_DIR"
+install -d -m 700 "$BACKUP_DIR"
+cp /etc/systemd/system/service-desk-pilot.service "$BACKUP_DIR/service-desk-pilot.service"
+cp /etc/service-desk/office-pilot.mjs "$BACKUP_DIR/office-pilot.before.mjs"
+cp "$APP_DIR/.env" "$BACKUP_DIR/env.before"
+install -d -o servicedesk -g servicedesk -m 750 "$NEXT_DIR"
+tar -xzf code.tar.gz -C "$NEXT_DIR"
+install -d "$NEXT_DIR/out"
+tar -xzf access-new-20261229.tar.gz -C "$NEXT_DIR/out"
+install -o servicedesk -g servicedesk -m 600 "$APP_DIR/.env" "$NEXT_DIR/.env"
+chown -R servicedesk:servicedesk "$NEXT_DIR"
+runuser -u servicedesk -- env PATH="$PATH" NPM_CONFIG_CACHE="$NEXT_DIR/out/npm-cache" \
+  bash -c 'cd "$1" && npm ci && npm run build' _ "$NEXT_DIR"
 ```
 
-В **новом** `.env` установите `DB_NAME=servicedesk_access_20261229`, `REPO=mysql`, `NODE_ENV=production`. Сохраните реальные DB_HOST/DB_PORT/DB_USER/DB_PASSWORD, HTTPS origin, ключ Web Push и настройки файлового хранилища. JWT_SECRET должен быть отдельным случайным значением от 32 символов; при смене ключа старые сессии панели завершатся. Проверьте, что UPLOADS_DIR с относительным путём теперь относится к новому каталогу. Старый `.env` не редактируйте. Не выводите его содержимое в чат или журнал.
-
-Порт нового процесса должен совпасть с портом действующего приложения. В поставляемом ecosystem.config.cjs это 3000; если текущий сервер использует другой порт, настройте этот же порт в конфиге нового релиза перед запуском. Не меняйте Caddy.
-
-Далее нужен MySQL-аккаунт с правами создания БД и выдачи доступа. Сохраните его через `mysql_config_editor` (пароль вводится скрыто), например:
+Старый сервис пока продолжает работать. Подготовьте новый `.env`, сохранив остальные настройки и секреты без вывода в терминал. Новый JWT_SECRET завершит старые тестовые сессии при переключении; прежний секрет остаётся в старом каталоге для отката.
 
 ```bash
-mysql_config_editor set --login-path=sd-deploy --host=127.0.0.1 --port=3306 --user=ИМЯ_АДМИНИСТРАТОРА_БД --password
+"$NODE" --input-type=module - "$NEXT_DIR/.env" <<'NODE'
+import fs from 'node:fs';
+import {randomBytes} from 'node:crypto';
+const file = process.argv[2];
+const values = {DB_NAME:'servicedesk_access_20261229', REPO:'mysql', NODE_ENV:'production', PORT:'3011', JWT_SECRET:randomBytes(32).toString('hex')};
+const lines = fs.readFileSync(file,'utf8').split(/\r?\n/).filter(line => {
+  const key = line.match(/^\s*(?:export\s+)?([A-Z_]+)\s*=/)?.[1];
+  return !Object.hasOwn(values,key);
+});
+fs.writeFileSync(file, lines.join('\n').trimEnd()+'\n'+Object.entries(values).map(([k,v])=>`${k}=${v}`).join('\n')+'\n');
+console.log('Настройки новой БД и production сохранены; секреты не выводятся');
+NODE
 ```
 
-Создайте новую БД. В GRANT замените имя и host **существующей** учётной записи приложения фактическими значениями из конфигурации MySQL. Не создавайте тестовых паролей и не изменяйте рабочую БД:
+Сохраните настройки файлового хранилища и HTTPS origin. Если UPLOADS_DIR относительный, после переключения он относится к новому каталогу; старые файлы останутся в PREVIOUS_DIR. Не подставляйте адрес localhost вместо действующего PORTAL_ORIGIN.
+
+## Создание отдельной БД и импорт
+
+Следующий блок читает только текущую учётную запись приложения, формирует закрытый SQL-файл выдачи доступа и создаёт **новую** БД. Пароль приложения не выводится и не меняется. Проверяется, что приложение использует тот же экземпляр MySQL, к которому подключился администратор. Если новая БД уже существует, CREATE завершается ошибкой: не заменяйте его на DROP или очистку.
 
 ```bash
-mysql --login-path=sd-deploy --default-character-set=utf8mb4 <<'SQL'
-CREATE DATABASE servicedesk_access_20261229 CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
-GRANT ALL PRIVILEGES ON servicedesk_access_20261229.* TO 'ИМЯ_ПОЛЬЗОВАТЕЛЯ_ПРИЛОЖЕНИЯ'@'HOST_УЧЁТНОЙ_ЗАПИСИ';
-SQL
+cd "$NEXT_DIR"
+DB_SERVER_UUID=$(mysql --protocol=socket --user=root -NBe 'SELECT @@server_uuid')
+"$NODE" --env-file="$APP_DIR/.env" --input-type=module - "$DB_SERVER_UUID" > "$BACKUP_DIR/create-new.sql" <<'NODE'
+import mysql from 'mysql2/promise';
+const db = await mysql.createConnection({host:process.env.DB_HOST, port:Number(process.env.DB_PORT)||3306, user:process.env.DB_USER, password:process.env.DB_PASSWORD, database:process.env.DB_NAME});
+try {
+  const [[row]] = await db.query('SELECT CURRENT_USER() AS account, @@server_uuid AS uuid');
+  if (row.uuid !== process.argv[2]) throw new Error('Другой экземпляр MySQL; остановитесь');
+  const split = row.account.lastIndexOf('@');
+  if (split < 1) throw new Error('Не определена учётная запись приложения');
+  console.log('CREATE DATABASE servicedesk_access_20261229 CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;');
+  console.log('GRANT ALL PRIVILEGES ON servicedesk_access_20261229.* TO '+mysql.escape(row.account.slice(0,split))+'@'+mysql.escape(row.account.slice(split+1))+';');
+} finally { await db.end(); }
+NODE
+mysql --protocol=socket --user=root --default-character-set=utf8mb4 < "$BACKUP_DIR/create-new.sql"
+
+"$NODE" --env-file=.env --input-type=module -e "if(process.env.DB_NAME !== 'servicedesk_access_20261229') throw new Error('Неверная БД'); console.log('Новая целевая БД подтверждена')"
+"$NODE" --env-file=.env apps/server/dist/migrate.js
+"$NODE" --env-file=.env tools/import-access.mjs out/access-new-20261229 --expect-database servicedesk_access_20261229
+"$NODE" --env-file=.env tools/import-access.mjs out/access-new-20261229 --expect-database servicedesk_access_20261229 --apply
 ```
 
-Создание существующей БД должно завершиться ошибкой — не заменяйте команду на DROP/очистку. Унаследованные переменные shell не должны перекрывать новый `.env`:
+Проверка возвращает `applied:false`, импорт — `applied:true` и количества из таблицы. Команды миграции используют только новый `.env`. Старая БД не мигрируется. При ошибке остановитесь, не обходите защиту ручными INSERT.
 
-```bash
-unset DB_HOST DB_PORT DB_USER DB_PASSWORD DB_NAME REPO NODE_ENV
-node --env-file=.env --input-type=module -e "if(process.env.DB_NAME !== 'servicedesk_access_20261229') throw new Error('Неверная целевая БД'); console.log('Целевая новая БД подтверждена')"
-node --env-file=.env apps/server/dist/migrate.js
-node --env-file=.env tools/import-access.mjs out/access-new-20261229 --expect-database servicedesk_access_20261229
-node --env-file=.env tools/import-access.mjs out/access-new-20261229 --expect-database servicedesk_access_20261229 --apply
-```
-
-Первая проверка импорта должна вернуть `applied:false`, запись — `applied:true` и количества из таблицы выше. При любой ошибке остановитесь; не обходите защиту и не повторяйте ручные INSERT. Для повторного импорта понадобится другая пустая БД.
-
-Задайте собственный пароль администратора (12+ символов, не больше 72 байт) без записи в историю shell:
+До запуска задайте свой пароль администратора (12+ символов, не больше 72 байт). Он вводится скрыто и не попадает в историю shell:
 
 ```bash
 read -r -s -p 'Новый пароль администратора: ' STAFF_ACCOUNT_PASSWORD
 printf '\n'
 export STAFF_ACCOUNT_PASSWORD
-node --env-file=.env apps/server/dist/set-staff-password.js admin
+"$NODE" --env-file=.env apps/server/dist/set-staff-password.js admin
 unset STAFF_ACCOUNT_PASSWORD
+"$NODE" --check docs/deployment/office-pilot.mjs
 ```
 
-## Переключение и откат
+## Резервная копия и переключение
 
-Новая БД уже готова, старое приложение пока работает. Укажите прежнее имя БД в OLD_DB. Затем остановите старый процесс и сделайте финальную резервную копию:
+Новая БД и код готовы; только теперь останавливайте существующий сервис. Сохраните прежнюю БД и папки. Если файловое хранилище расположено вне APP_DIR, сделайте отдельную копию этого каталога до переключения.
 
 ```bash
-OLD_DB='ФАКТИЧЕСКОЕ_СТАРОЕ_ИМЯ_БД'
-test "$OLD_DB" != 'servicedesk_access_20261229'
-pm2 stop service-desk
-mysqldump --login-path=sd-deploy --single-transaction --routines --triggers --hex-blob --default-character-set=utf8mb4 "$OLD_DB" > "$BACKUP_DIR/database.sql"
+OLD_DB=$("$NODE" --env-file="$APP_DIR/.env" -p 'process.env.DB_NAME')
+test -n "$OLD_DB"
+test "$OLD_DB" != "$NEW_DB"
+systemctl stop service-desk-pilot.service
+mysqldump --protocol=socket --user=root --single-transaction --routines --triggers --hex-blob --default-character-set=utf8mb4 "$OLD_DB" > "$BACKUP_DIR/database.sql"
 test -s "$BACKUP_DIR/database.sql"
-cp "$APP_DIR/.env" "$BACKUP_DIR/env.before"
-cp "$APP_DIR/ecosystem.config.cjs" "$BACKUP_DIR/ecosystem.before.cjs"
-pm2 jlist > "$BACKUP_DIR/pm2.before.json"
 for directory in uploads data; do
   if [ -d "$APP_DIR/$directory" ]; then
     tar -czf "$BACKUP_DIR/$directory.tar.gz" -C "$APP_DIR" "$directory"
   fi
 done
+
+test ! -e "$PREVIOUS_DIR"
+test -d "$NEXT_DIR/apps/server/dist"
+mv -T -- "$APP_DIR" "$PREVIOUS_DIR"
+mv -T -- "$NEXT_DIR" "$APP_DIR"
+install -o root -g root -m 644 "$APP_DIR/docs/deployment/office-pilot.mjs" /etc/service-desk/office-pilot.mjs
+systemctl start service-desk-pilot.service
+systemctl is-active service-desk-pilot.service
+curl --fail --silent --show-error http://172.23.0.1:3011/api/health
 ```
 
-Если хранилище файлов находится вне APP_DIR, сохраните и его отдельно. Старый каталог, БД и конфигурацию оставьте на месте. JSON PM2 может содержать окружение: резервная папка закрытая, её содержимое не публикуется.
+Если curl выполнен до завершения старта, повторите его через пару секунд. В health ожидаются `status:ok`, `repo:mysql`. Unit не менялся — daemon-reload не требуется. Caddy, адрес прослушивания и порт сохранены; PM2 не используется.
 
-Замените описание процесса, чтобы PM2 использовал новый cwd и новый `.env`:
+Войдите по существующему HTTPS-адресу новым паролем администратора. Проверьте 337 рабочих нарядов, 1908 в архиве с серверной пагинацией, 828 организаций и карточку с видами работ/журналом. Будущие наряды остаются на главной с датами. Проверку изменения статуса выполните на отдельном новом тестовом наряде (после этого исходные количества изменятся). Уточните и активируйте исполнителей, создайте веб-аккаунты/приглашения и клиентские аккаунты по README. Telegram-бот этот пилотный скрипт по-прежнему не запускает; Web Push и клиентский кабинет требуют отдельной проверки реальной доставки и учётных записей.
+
+## Откат
+
+Откат сохраняет неудачный новый каталог и возвращает прежний код, `.env`, внешнюю точку входа и старую БД. DROP/обратные миграции не нужны. После начала работы пользователей сначала решите, как сохранить новые записи: в старую БД они автоматически не попадают.
 
 ```bash
-pm2 delete service-desk
-cd "$RELEASE_DIR"
-pm2 start ecosystem.config.cjs --only service-desk
-pm2 ls
-curl --fail --silent --show-error http://127.0.0.1:3000/api/health
+systemctl stop service-desk-pilot.service
+FAILED_DIR=/srv/service-desk.failed-20261229
+test ! -e "$FAILED_DIR"
+test -d "$PREVIOUS_DIR"
+if [ -d "$APP_DIR" ]; then mv -T -- "$APP_DIR" "$FAILED_DIR"; fi
+mv -T -- "$PREVIOUS_DIR" "$APP_DIR"
+install -o root -g root -m 644 "$BACKUP_DIR/office-pilot.before.mjs" /etc/service-desk/office-pilot.mjs
+systemctl start service-desk-pilot.service
+curl --fail --silent --show-error http://172.23.0.1:3011/api/health
 ```
 
-Если действующий порт отличается, подставьте его и в curl. В health ожидаются `status:ok` и `repo:mysql`. Войдите через существующий HTTPS-адрес новым паролем администратора. Проверьте: 337 рабочих нарядов, 1908 в архиве с серверной пагинацией, 828 организаций, карточку наряда с видами работ и журналом. Будущие наряды остаются на главной с плановыми датами. Проверьте завершение и возврат в работу на отдельном созданном тестовом наряде; он изменит исходные количества. Уточните и активируйте исполнителей, создайте необходимые веб-аккаунты и приглашения; новые клиентские аккаунты создаются по README. Telegram/Web Push и кабинет требуют собственных проверок с реальными учётными записями.
-
-После успешной проверки:
-
-```bash
-pm2 save
-```
-
-При отказе нового запуска:
-
-```bash
-pm2 delete service-desk
-cd "$APP_DIR"
-pm2 start ecosystem.config.cjs --only service-desk
-curl --fail --silent --show-error http://127.0.0.1:3000/api/health
-pm2 save
-```
-
-Старый каталог и `.env` продолжают указывать на нетронутую старую БД; обратная миграция не нужна. После начала работы пользователей откат требует отдельного решения о новых записях: они не переносятся автоматически в старую БД. Не удаляйте старые данные и резервную копию сразу после переключения.
+Не удаляйте старую БД, PREVIOUS_DIR и закрытую резервную папку сразу после успешного запуска. Не присылайте `.env`, SQL-данные или содержимое резервной копии в чат.
 
 ## Выполненные проверки
 
@@ -192,4 +217,6 @@ pm2 save
 - Сборка успешна; ESLint — 0 ошибок, 35 прежних предупреждений.
 - Реальная выгрузка импортирована только в одноразовую access_rehearsal на 127.0.0.1:13311. Проверены количества, журнал, версии, связи; API списка/архива/организаций/исполнителей/карточки вернул 200. Повторный импорт отклонён. Проверка сбоя посередине на синтетической БД подтвердила полный откат, включая справочник коэффициентов.
 - Пакетные файлы прошли сверку SHA-256 с manifest; исходные выгрузки не редактировались. Источники, SQL и пароли не добавлены в Git.
-- Реальный сервер, Node.js 22, права серверного MySQL, Caddy, PM2-переключение и реальная доставка уведомлений при подготовке не проверялись. Нагрузочные проверки и миграции рабочей БД не выполнялись.
+- Дополнительно на одноразовой MySQL 8.0.46 (та же версия, что серверная) прошли все 14 миграций, 12 тестов импорта и перенос реального пакета. API подтвердил 337 рабочих, 1908 архивных нарядов и 828 организаций; журнал и версии — по 2245. Проверка выполнена на порту 13312 без подключения к рабочей БД.
+- Замена внешнего скрипта прошла node --check; все 3 теста createShutdown прошли. Обратный порядок прежних onClose воспроизведён на Fastify: сначала пул, затем фоновые задачи.
+- Версии серверных Node.js 22.24.0 и npm 10.9.9 установлены по выводу пользователя, но сборка на сервере пока не выполнялась. Права приложения на новую БД, systemd-переключение и реальная доставка уведомлений ещё не проверены. Нагрузочные проверки и миграции рабочей БД не выполнялись.
