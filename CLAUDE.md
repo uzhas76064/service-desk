@@ -356,36 +356,15 @@ ORM (Prisma, TypeORM, Sequelize), Redis, GraphQL, микросервисы, Dock
 Шрифт ≥13px (таблицы ≥12px), системный стек, без Google Fonts.
 
 ## Миграция из Access
-Данные перенесены из MS Access через DBeaver → SQL дампы → `tools/migrate-access.mjs`.
 
-### Процесс
-1. Экспорт таблиц из Access через DBeaver (SELECT * с первичными ключами) в SQL INSERT
-2. Файлы экспорта → `exported-db-from-dbeaver/` (в `.gitignore`, содержит персональные данные)
-3. После `npm -w packages/shared run build` запустите `node tools/migrate-access.mjs exported-db-from-dbeaver`. Скрипт разбирает дампы, маскирует секреты из поля «Заметки» и формирует в `out/`:
-   - `01_executors.sql` — 12 исполнителей (5 реальных, 4 виртуальных, 3 неизвестных)
-   - `02_naryads.sql` — 2094 наряда с привязкой executor через legacy_id
-   - `03_work_items.sql` — 2421 связь наряд→вид работы
-   - `04_work_types_legacy.sql` — привязка legacy_id к существующим work_types
-   - `review.csv` — наряды с замаскированными секретами для проверки
-4. Импорт SQL в MySQL:
-   ```bash
-   docker exec -i service-desk-mysql-1 mysql -u servicedesk -pservicedesk --default-character-set=utf8mb4 servicedesk < out/04_work_types_legacy.sql
-   docker exec -i service-desk-mysql-1 mysql -u servicedesk -pservicedesk --default-character-set=utf8mb4 servicedesk < out/01_executors.sql
-   docker exec -i service-desk-mysql-1 mysql -u servicedesk -pservicedesk --default-character-set=utf8mb4 servicedesk < out/02_naryads.sql
-   docker exec -i service-desk-mysql-1 mysql -u servicedesk -pservicedesk --default-character-set=utf8mb4 servicedesk < out/03_work_items.sql
-   ```
+Актуальная выгрузка — `exported-db-from-dbeaver/new`, 29 декабря 2026 года. Пользователь выбрал отдельную новую БД: 2245 нарядов (1908 завершённых, 337 рабочих), 828 организаций, 12 исполнителей, 2614 позиций с общей qty=2625. Файл ККТ пустой. Подробности источника, ограничения, проверка, резервная копия и команды переключения/отката — `docs/access-new-deploy.md`.
 
-### Важно
-- SQL файлы должны начинаться с `SET NAMES utf8mb4;` для правильной кодировки
-- `--default-character-set=utf8mb4` обязателен при docker exec mysql
-- Без этого — двойная кодировка UTF-8 (кракозябры в русском тексте)
-- `exported-db-from-dbeaver/` и `out/` в `.gitignore` — содержат персональные данные
+1. После `npm run build` сформируйте пакет: `node tools/migrate-access.mjs exported-db-from-dbeaver/new out/access-new-20261229`.
+2. Создайте отдельную новую БД и примените к ней миграции, включая 014. Старую БД не очищать и не мигрировать.
+3. Используйте `node --env-file=.env tools/import-access.mjs out/access-new-20261229 --expect-database ИМЯ_НОВОЙ_БД`: без `--apply` — только проверка, с `--apply` — атомарный импорт. Отдельные SQL вручную не выполнять.
+4. Перед запуском установите собственный пароль администратора. Переключение PM2 выполняет пользователь; старый код, `.env`, БД и файловое хранилище сохраняются для отката.
 
-### Статистика
-- 2094 наряда (1779 завершённых, 315 открытых, 149 просроченных)
-- 12 исполнителей с legacy_id (5 реальных людей + виртуальные: Плановое ТО, Партнеры, Срочная, Свободная)
-- 29 нарядов с замаскированными секретами в «Заметках»
-- 520 нарядов без телефона (phone=NULL)
+Исходные выгрузки, `out/`, review.csv и архивы содержат рабочие данные; не коммитить и не публиковать. SQL использует `SET NAMES utf8mb4`, подключение — utf8mb4. Служебные ключи в заметках маскируются прежним механизмом. Все 213 тестов покрыты прогонами на отдельных синтетических БД; исходная выгрузка проверена отдельно через API без фоновых обработчиков. Деплой, рабочая БД и Node.js 22 на сервере ещё не проверены.
 
 ## Деплой (Masterhost)
 1. `npm run build` — собирает shared → web (dist) → server (dist)
