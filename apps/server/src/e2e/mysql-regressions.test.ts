@@ -5,6 +5,33 @@ import { signToken } from '../auth.js';
 import { getPool, closePool } from '../db.js';
 import { deliverReminders } from '../bot/mysql-outbox.js';
 import { requireCurrentSchema } from '../schema-state.js';
+import type { RowDataPacket } from 'mysql2/promise';
+
+it.skipIf(process.env.PORTAL_MYSQL_TEST !== '1')('MySQL query сохраняет апостроф и обратный слеш при NO_BACKSLASH_ESCAPES', async () => {
+  if (process.env.DB_NAME !== 'portal_test') throw new Error('Укажите отдельную базу portal_test');
+  const connection = await getPool().getConnection();
+  let previousMode: string | undefined;
+  try {
+    const [[mode]] = await connection.query<RowDataPacket[]>('SELECT @@SESSION.sql_mode AS value');
+    previousMode = String(mode.value);
+    await connection.query("SET SESSION sql_mode='STRICT_TRANS_TABLES,NO_BACKSLASH_ESCAPES'");
+    const input = "Синтетический O'Reilly\\тест";
+    let rows: RowDataPacket[];
+    try {
+      [rows] = await connection.query<RowDataPacket[]>('SELECT ? AS value', [input]);
+    } catch (error) {
+      throw new Error(`Ошибка совместимости драйвера (${(error as { code?: string }).code ?? 'ERROR'})`);
+    }
+    expect(rows[0].value).toBe(input);
+  } finally {
+    try {
+      if (previousMode !== undefined) await connection.execute('SET SESSION sql_mode=?', [previousMode]);
+    } finally {
+      connection.release();
+      await closePool();
+    }
+  }
+});
 
 it.skipIf(process.env.PORTAL_MYSQL_TEST !== '1')('MySQL сохраняет пакет, журнал, дату и очередь напоминаний', async () => {
   if (process.env.DB_NAME !== 'portal_test') throw new Error('Укажите отдельную базу portal_test');
